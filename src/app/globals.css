@@ -1,26 +1,97 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-ivory: #f6f3ee;
+  --color-ivory-light: #faf8f5;
+  --color-stone: #e6e1d9;
+  --color-beige: #d6cec2;
+  --color-charcoal: #141413;
+  --color-ink: #1e1e1c;
+  --color-muted: #6b655d;
+  --color-cobalt: #1f4bff;
+  --color-terracotta: #b83a2d;
+
+  --font-sans: var(--font-dm-sans), "DM Sans", system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), "Space Grotesk", system-ui, sans-serif;
+  --font-serif: var(--font-playfair-display), "Playfair Display", Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  --background: #f6f3ee;
+  --foreground: #141413;
+  --surface: #ece8e0;
+  --border: #d6cec2;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-dm-sans), "DM Sans", system-ui, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: #141413;
+  color: #f6f3ee;
+}
+
+/* Marquee animation — smooth seamless loop */
+@keyframes noreva-marquee {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-noreva-marquee {
+  display: flex;
+  width: max-content;
+  animation: noreva-marquee 30s linear infinite;
+}
+
+.animate-noreva-marquee:hover {
+  animation-play-state: paused;
+}
+
+.animate-noreva-marquee-slow {
+  display: flex;
+  width: max-content;
+  animation: noreva-marquee 42s linear infinite;
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-noreva-marquee,
+  .animate-noreva-marquee-slow {
+    animation: none;
+  }
+}
+
+/* Subtle editorial scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f6f3ee;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c5bdb0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #6b655d;
 }
