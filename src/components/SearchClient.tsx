@@ -3,10 +3,13 @@
 import React, { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
-import { CATEGORIES, PRODUCTS } from "@/lib/products";
+import type { CollectionInfo, Product } from "@/lib/products";
 import { ProductCard } from "./ProductCard";
 
-export function SearchClient() {
+export function SearchClient({ products, categories }: {
+  products: Product[];
+  categories: CollectionInfo[];
+}) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const initialQuery = searchParams.get("q") ?? "";
@@ -17,14 +20,14 @@ export function SearchClient() {
   const results = useMemo(() => {
     const q = activeQuery.toLowerCase();
     if (!q) return [];
-    return PRODUCTS.filter(
+    return products.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
         p.subtitle.toLowerCase().includes(q) ||
         p.description.toLowerCase().includes(q)
     );
-  }, [activeQuery]);
+  }, [activeQuery, products]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,7 +50,7 @@ export function SearchClient() {
         </h1>
 
         <form onSubmit={handleSubmit} className="mt-8 flex max-w-2xl gap-2">
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <label htmlFor="page-search-input" className="sr-only">
               Search NOREVA products
@@ -76,7 +79,7 @@ export function SearchClient() {
           </div>
           <button
             type="submit"
-            className="bg-charcoal px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-ivory hover:opacity-85"
+            className="bg-charcoal px-4 py-3.5 sm:px-6 text-[11px] font-semibold uppercase tracking-[0.2em] text-ivory hover:opacity-85"
           >
             Search
           </button>
@@ -87,7 +90,7 @@ export function SearchClient() {
           <span className="text-[10px] uppercase tracking-[0.18em] text-muted">
             Suggestions:
           </span>
-          {["Overcoat", "Hoodie", "Leather", "Denim", ...CATEGORIES.map((c) => c.title)].map(
+          {["Overcoat", "Hoodie", "Leather", "Denim", ...categories.map((c) => c.title)].map(
             (term) => (
               <button
                 key={term}
@@ -114,7 +117,7 @@ export function SearchClient() {
           </div>
         ) : results.length > 0 ? (
           <>
-            <p className="mb-8 text-xs uppercase tracking-[0.18em] text-muted">
+            <p role="status" className="mb-8 text-xs uppercase tracking-[0.18em] text-muted">
               Showing {results.length}{" "}
               {results.length === 1 ? "result" : "results"} for &ldquo;
               {activeQuery}&rdquo;
@@ -126,7 +129,7 @@ export function SearchClient() {
             </div>
           </>
         ) : (
-          <div className="my-12 border border-dashed border-beige py-20 text-center">
+          <div role="status" className="my-12 border border-dashed border-beige px-4 py-20 text-center">
             <h2 className="font-display text-2xl font-bold uppercase">
               No results for &ldquo;{activeQuery}&rdquo;
             </h2>

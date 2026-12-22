@@ -1,13 +1,11 @@
+import { storefrontMetadata } from "@/lib/storefront-metadata";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = storefrontMetadata({
   title: "Privacy Policy",
-  description:
-    "Privacy policy for the NOREVA fictional concept e-commerce demonstration website.",
-  alternates: {
-    canonical: "/privacy",
-  },
-};
+  description: "Read the privacy information for the NOREVA concept storefront.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (

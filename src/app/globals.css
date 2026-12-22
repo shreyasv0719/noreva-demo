@@ -27,6 +27,20 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Keep keyboard focus visible on both light surfaces and editorial imagery. */
+:focus-visible {
+  outline: 2px solid #1f4bff;
+  outline-offset: 3px;
+}
+
+/* Touch devices cannot reveal the quick-add control by hovering. */
+@media (hover: none) {
+  .product-quick-add {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);

@@ -12,7 +12,7 @@ export interface Product {
   subtitle: string;
   price: number;
   originalPrice?: number;
-  category: CategorySlug;
+  category: string;
   collections: string[];
   description: string;
   details: string[];
@@ -22,6 +22,10 @@ export interface Product {
   outOfStockSizes?: string[];
   colors: ProductColor[];
   images: string[];
+  stockQuantity?: number;
+  /** Whether the catalogue supplied usable size and colour choices. */
+  catalogOptionsKnown?: boolean;
+  isFeatured?: boolean;
   isNew?: boolean;
   isBestseller?: boolean;
   isSale?: boolean;
@@ -533,10 +537,12 @@ export const LOOKBOOK_ENTRIES: LookbookEntry[] = [
 ];
 
 export function formatPrice(amount: number): string {
-  return `$${amount.toLocaleString("en-US", {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
     minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  })}`;
+    maximumFractionDigits: 2,
+  }).format(amount);
 }
 
 export function getProductBySlug(slug: string): Product | undefined {
@@ -556,11 +562,11 @@ export function getCollectionInfo(slug: string): CollectionInfo | undefined {
   return SPECIAL_COLLECTIONS[slug];
 }
 
-export function getRelatedProducts(product: Product, count = 4): Product[] {
-  const sameCategory = PRODUCTS.filter(
+export function getRelatedProducts(product: Product, count = 4, products: Product[] = PRODUCTS): Product[] {
+  const sameCategory = products.filter(
     (p) => p.id !== product.id && p.category === product.category
   );
-  const others = PRODUCTS.filter(
+  const others = products.filter(
     (p) => p.id !== product.id && p.category !== product.category
   );
   return [...sameCategory, ...others].slice(0, count);

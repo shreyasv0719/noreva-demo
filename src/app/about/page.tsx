@@ -1,16 +1,14 @@
+import { storefrontMetadata } from "@/lib/storefront-metadata";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = storefrontMetadata({
   title: "About NOREVA",
-  description:
-    "Discover the creative philosophy, textile discipline, and architectural design direction behind NOREVA.",
-  alternates: {
-    canonical: "/about",
-  },
-};
+  description: "Discover NOREVA’s creative philosophy, textile discipline and architectural design direction.",
+  path: "/about",
+});
 
 export default function AboutPage() {
   return (

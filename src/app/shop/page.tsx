@@ -1,17 +1,18 @@
+import { storefrontMetadata } from "@/lib/storefront-metadata";
 import type { Metadata } from "next";
-import { PRODUCTS } from "@/lib/products";
+import { fetchCatalogProducts, fetchCatalogCategories } from "@/lib/catalog";
 import { ShopClient } from "@/components/ShopClient";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = storefrontMetadata({
   title: "Shop All",
-  description:
-    "Explore the complete NOREVA catalogue — contemporary streetwear, heavyweight essentials, outerwear, and minimalist leather accessories.",
-  alternates: {
-    canonical: "/shop",
-  },
-};
+  description: "Explore the NOREVA catalogue of contemporary streetwear, heavyweight essentials, outerwear and accessories.",
+  path: "/shop",
+});
 
-export default function ShopPage() {
-  return <ShopClient initialProducts={PRODUCTS} />;
+export default async function ShopPage() {
+  const [{ products }, categories] = await Promise.all([
+    fetchCatalogProducts(), fetchCatalogCategories(),
+  ]);
+  return <ShopClient initialProducts={products} categories={categories} />;
 }
 

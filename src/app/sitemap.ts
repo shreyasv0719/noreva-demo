@@ -1,10 +1,14 @@
 import type { MetadataRoute } from "next";
-import { CATEGORIES, PRODUCTS, SPECIAL_COLLECTIONS } from "@/lib/products";
+import { SPECIAL_COLLECTIONS } from "@/lib/products";
+import { fetchCatalogProducts, fetchCatalogCategories } from "@/lib/catalog";
+import { uniqueSitemapEntries } from "@/lib/storefront-state";
 import { SITE_CONFIG } from "@/lib/config";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const [{ products }, categories] = await Promise.all([
+    fetchCatalogProducts(), fetchCatalogCategories(),
+  ]);
   const baseUrl = SITE_CONFIG.url;
-  const now = new Date();
 
   const staticRoutes = [
     "",
@@ -12,35 +16,29 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/about",
     "/lookbook",
     "/contact",
-    "/cart",
-    "/wishlist",
-    "/search",
     "/privacy",
     "/shipping-returns",
   ].map((route) => ({
     url: `${baseUrl}${route}`,
-    lastModified: now,
     changeFrequency: route === "" || route === "/shop" ? ("weekly" as const) : ("monthly" as const),
     priority: route === "" ? 1.0 : route === "/shop" ? 0.9 : 0.7,
   }));
 
   const collectionRoutes = [
-    ...CATEGORIES.map((c) => c.slug),
+    ...categories.map((c) => c.slug),
     ...Object.keys(SPECIAL_COLLECTIONS),
   ].map((slug) => ({
     url: `${baseUrl}/collections/${slug}`,
-    lastModified: now,
     changeFrequency: "weekly" as const,
     priority: 0.8,
   }));
 
-  const productRoutes = PRODUCTS.map((p) => ({
+  const productRoutes = products.map((p) => ({
     url: `${baseUrl}/product/${p.slug}`,
-    lastModified: new Date(p.releaseDate),
     changeFrequency: "monthly" as const,
     priority: 0.8,
   }));
 
-  return [...staticRoutes, ...collectionRoutes, ...productRoutes];
+  return uniqueSitemapEntries([...staticRoutes, ...collectionRoutes, ...productRoutes]);
 }
 

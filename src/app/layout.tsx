@@ -1,33 +1,12 @@
 import type { Metadata } from "next";
-import { DM_Sans, Playfair_Display, Space_Grotesk } from "next/font/google";
+import "./fonts/fonts.css";
 import "./globals.css";
-import { StoreProvider } from "@/context/StoreContext";
+import { fetchCatalogCategories } from "@/lib/catalog";
+import { StorefrontFrame } from "@/components/StorefrontFrame";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { WhatsAppFloat } from "@/components/WhatsAppFloat";
 import { SITE_CONFIG } from "@/lib/config";
-
-const dmSans = DM_Sans({
-  variable: "--font-dm-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
-
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
-
-const playfairDisplay = Playfair_Display({
-  variable: "--font-playfair-display",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_CONFIG.url),
@@ -66,9 +45,6 @@ export const metadata: Metadata = {
     description: SITE_CONFIG.description,
     images: ["/images/hero-campaign.jpg"],
   },
-  alternates: {
-    canonical: "/",
-  },
   ...(SITE_CONFIG.googleSiteVerification
     ? {
         verification: {
@@ -78,7 +54,7 @@ export const metadata: Metadata = {
     : {}),
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -104,11 +80,10 @@ export default function RootLayout({
     },
   };
 
+  const categories = await fetchCatalogCategories();
+
   return (
-    <html
-      lang="en"
-      className={`${dmSans.variable} ${spaceGrotesk.variable} ${playfairDisplay.variable}`}
-    >
+    <html lang="en">
       <body className="min-h-screen bg-ivory text-charcoal antialiased">
         <script
           type="application/ld+json"
@@ -122,14 +97,9 @@ export default function RootLayout({
             __html: JSON.stringify(websiteJsonLd),
           }}
         />
-        <StoreProvider>
-          <Header />
-          <main id="main-content" className="min-h-screen">
+        <StorefrontFrame header={<Header categories={categories} />} footer={<Footer categories={categories} />} floating={<WhatsAppFloat />}>
             {children}
-          </main>
-          <Footer />
-          <WhatsAppFloat />
-        </StoreProvider>
+        </StorefrontFrame>
       </body>
     </html>
   );

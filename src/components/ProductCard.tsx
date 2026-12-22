@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { ProductImage } from "./ProductImage";
 import { Heart, Plus } from "lucide-react";
 import { Product, formatPrice } from "@/lib/products";
 import { useStore } from "@/context/StoreContext";
@@ -14,13 +14,16 @@ export function ProductCard({
   product: Product;
   priority?: boolean;
 }) {
-  const { addToCart, toggleWishlist, isWishlisted, isHydrated } = useStore();
+  const { cart, addToCart, toggleWishlist, isWishlisted, isHydrated } = useStore();
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
   const [hovered, setHovered] = useState(false);
 
   const activeColor = product.colors[selectedColorIdx] ?? product.colors[0];
-  const saved = isHydrated && isWishlisted(product.id);
+  const saved = isHydrated && isWishlisted(product.slug, product.id);
   const secondaryImage = product.images[1] ?? product.images[0];
+  const inBag = cart.filter((item) => item.slug === product.slug).reduce((sum, item) => sum + item.quantity, 0);
+  const quickAddUnavailable = (product.stockQuantity !== undefined && inBag >= product.stockQuantity) ||
+    !product.sizes.some((size) => !(product.outOfStockSizes ?? []).includes(size));
 
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -33,7 +36,7 @@ export function ProductCard({
       slug: product.slug,
       name: product.name,
       price: product.price,
-      image: product.images[0],
+      image: product.images[0] ?? "",
       size: firstAvailableSize,
       color: activeColor.name,
       colorHex: activeColor.hex,
@@ -44,7 +47,7 @@ export function ProductCard({
   const handleWishlist = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    toggleWishlist(product.id, product.name);
+    toggleWishlist(product.slug, product.name, product.id);
   };
 
   return (
@@ -59,12 +62,11 @@ export function ProductCard({
           className="block h-full w-full"
           aria-label={`View ${product.name}`}
         >
-          <Image
+          <ProductImage
             src={product.images[0]}
             alt={product.name}
-            fill
             priority={priority}
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            sizes="(max-width: 1024px) 50vw, 25vw"
             className={`object-cover object-top transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               hovered && secondaryImage !== product.images[0]
                 ? "scale-105 opacity-0"
@@ -72,11 +74,10 @@ export function ProductCard({
             }`}
           />
           {secondaryImage !== product.images[0] && (
-            <Image
+            <ProductImage
               src={secondaryImage}
               alt={`${product.name} alternate view`}
-              fill
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              sizes="(max-width: 1024px) 50vw, 25vw"
               className={`object-cover object-top transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 hovered ? "scale-105 opacity-100" : "scale-100 opacity-0"
               }`}
@@ -120,12 +121,13 @@ export function ProductCard({
         {/* Quick Add */}
         <button
           type="button"
+          disabled={quickAddUnavailable}
           onClick={handleQuickAdd}
           aria-label={`Quick add ${product.name} to bag`}
-          className="absolute inset-x-3 bottom-3 flex translate-y-2 items-center justify-center gap-1.5 bg-charcoal/95 py-2.5 text-[10px] font-medium uppercase tracking-[0.18em] text-ivory opacity-0 backdrop-blur-sm transition-all duration-300 hover:bg-charcoal focus:translate-y-0 focus:opacity-100 group-hover:translate-y-0 group-hover:opacity-100"
+          className="product-quick-add absolute inset-x-3 bottom-3 flex translate-y-2 items-center justify-center gap-1.5 bg-charcoal/95 py-2.5 text-[10px] font-medium uppercase tracking-[0.18em] text-ivory opacity-0 backdrop-blur-sm transition-all duration-300 hover:bg-charcoal focus:translate-y-0 focus:opacity-100 group-hover:translate-y-0 group-hover:opacity-100"
         >
           <Plus className="h-3.5 w-3.5" />
-          Quick Add
+          {quickAddUnavailable ? "Unavailable" : "Quick Add"}
         </button>
       </div>
 

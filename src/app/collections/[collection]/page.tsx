@@ -1,22 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
+import { ProductImage } from "@/components/ProductImage";
+import { storefrontMetadata } from "@/lib/storefront-metadata";
 import {
-  CATEGORIES,
-  SPECIAL_COLLECTIONS,
   getCollectionInfo,
-  getProductsByCollection,
 } from "@/lib/products";
+import { fetchCatalogProducts, fetchCatalogCategories } from "@/lib/catalog";
 import { ShopClient } from "@/components/ShopClient";
 import { ArrowLeft } from "lucide-react";
-
-export function generateStaticParams() {
-  return [
-    ...CATEGORIES.map((c) => ({ collection: c.slug })),
-    ...Object.keys(SPECIAL_COLLECTIONS).map((slug) => ({ collection: slug })),
-  ];
-}
 
 export async function generateMetadata({
   params,
@@ -24,22 +16,17 @@ export async function generateMetadata({
   params: Promise<{ collection: string }>;
 }): Promise<Metadata> {
   const { collection } = await params;
-  const info = getCollectionInfo(collection);
+  const categories = await fetchCatalogCategories();
+  const info = categories.find((c) => c.slug === collection) ?? getCollectionInfo(collection);
   if (!info) {
     return { title: "Collection Not Found" };
   }
-  return {
+  return storefrontMetadata({
     title: `${info.title} Collection`,
-    description: info.description,
-    alternates: {
-      canonical: `/collections/${info.slug}`,
-    },
-    openGraph: {
-      title: `${info.title} — NOREVA`,
-      description: info.description,
-      images: [info.image],
-    },
-  };
+    description: info.description || `Explore the ${info.title} collection from NOREVA.`,
+    path: `/collections/${info.slug}`,
+    image: info.image,
+  });
 }
 
 export default async function CollectionPage({
@@ -48,22 +35,23 @@ export default async function CollectionPage({
   params: Promise<{ collection: string }>;
 }) {
   const { collection } = await params;
-  const info = getCollectionInfo(collection);
+  const categories = await fetchCatalogCategories();
+  const info = categories.find((c) => c.slug === collection) ?? getCollectionInfo(collection);
   if (!info) {
     notFound();
   }
 
-  const products = getProductsByCollection(collection);
-  const isCategory = CATEGORIES.some((c) => c.slug === collection);
+  const { products: catalog } = await fetchCatalogProducts();
+  const products = catalog.filter((p) => p.category === collection || p.collections.includes(collection));
+  const isCategory = categories.some((c) => c.slug === collection);
 
   return (
     <div>
       {/* Editorial Collection Banner */}
       <section className="relative flex min-h-[46vh] items-end overflow-hidden bg-charcoal pt-28 text-ivory">
-        <Image
+        <ProductImage
           src={info.image}
           alt={`${info.title} collection campaign`}
-          fill
           priority
           sizes="100vw"
           className="object-cover object-center opacity-70"
@@ -92,10 +80,12 @@ export default async function CollectionPage({
       <div className="-mt-20">
         <ShopClient
           initialProducts={products}
+          categories={categories}
           heading={`${info.title} (${products.length})`}
           eyebrow={info.eyebrow}
           description="Use filters and sorting below to refine this collection."
           hideCategoryFilter={isCategory}
+          sectionHeading
         />
       </div>
     </div>

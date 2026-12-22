@@ -1,15 +1,17 @@
+import { storefrontMetadata } from "@/lib/storefront-metadata";
 import type { Metadata } from "next";
+import { fetchCatalogProducts } from "@/lib/catalog";
 import { WishlistClient } from "@/components/WishlistClient";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = storefrontMetadata({
   title: "Wishlist",
-  description: "Your saved NOREVA fashion and streetwear pieces.",
-  alternates: {
-    canonical: "/wishlist",
-  },
-};
+  description: "Review your saved NOREVA fashion and streetwear pieces.",
+  path: "/wishlist",
+  noIndex: true,
+});
 
-export default function WishlistPage() {
-  return <WishlistClient />;
+export default async function WishlistPage() {
+  const { products } = await fetchCatalogProducts();
+  return <WishlistClient products={products} />;
 }
 

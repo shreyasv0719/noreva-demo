@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { ProductImage } from "./ProductImage";
 import {
   ArrowLeft,
   Check,
@@ -25,7 +25,7 @@ export function ProductDetailClient({
   product: Product;
   related: Product[];
 }) {
-  const { addToCart, toggleWishlist, isWishlisted, isHydrated } = useStore();
+  const { cart, addToCart, toggleWishlist, isWishlisted, isHydrated } = useStore();
 
   const [activeImage, setActiveImage] = useState(0);
   const [selectedSize, setSelectedSize] = useState<string>("");
@@ -35,9 +35,15 @@ export function ProductDetailClient({
   const [justAdded, setJustAdded] = useState(false);
 
   const activeColor = product.colors[selectedColorIdx] ?? product.colors[0];
-  const saved = isHydrated && isWishlisted(product.id);
+  const saved = isHydrated && isWishlisted(product.slug, product.id);
+  const inBag = cart.filter((item) => item.slug === product.slug).reduce((sum, item) => sum + item.quantity, 0);
+  const remaining = product.stockQuantity === undefined ? undefined : Math.max(0, product.stockQuantity - inBag);
 
   const handleAddToCart = () => {
+    if (remaining !== undefined && (remaining === 0 || quantity > remaining)) {
+      setSizeError("The requested quantity is unavailable.");
+      return;
+    }
     if (!selectedSize) {
       setSizeError("Please select a size before adding to your bag.");
       return;
@@ -48,7 +54,7 @@ export function ProductDetailClient({
       slug: product.slug,
       name: product.name,
       price: product.price,
-      image: product.images[0],
+      image: product.images[0] ?? "",
       size: selectedSize,
       color: activeColor.name,
       colorHex: activeColor.hex,
@@ -102,10 +108,9 @@ export function ProductDetailClient({
                       : "border-transparent opacity-65 hover:opacity-100"
                   }`}
                 >
-                  <Image
+                  <ProductImage
                     src={img}
                     alt={`${product.name} thumbnail ${idx + 1}`}
-                    fill
                     sizes="80px"
                     className="object-cover object-top"
                   />
@@ -115,10 +120,9 @@ export function ProductDetailClient({
           )}
 
           <div className="relative aspect-[3/4] w-full flex-1 overflow-hidden bg-stone">
-            <Image
+            <ProductImage
               src={product.images[activeImage] ?? product.images[0]}
               alt={product.name}
-              fill
               priority
               sizes="(max-width: 1024px) 100vw, 55vw"
               className="object-cover object-top"
@@ -157,7 +161,7 @@ export function ProductDetailClient({
                 </span>
               )}
               <span className="ml-auto text-[10px] uppercase tracking-[0.16em] text-muted">
-                Demo Pricing (USD)
+                INR
               </span>
             </div>
 
@@ -242,6 +246,11 @@ export function ProductDetailClient({
               )}
             </div>
 
+            {remaining !== undefined && (
+              <p className="mt-4 text-xs text-muted">
+                {remaining === 0 ? "No additional stock available." : `${remaining} available`}
+              </p>
+            )}
             {/* Quantity + Actions */}
             <div className="mt-8 flex flex-col gap-3">
               <div className="flex gap-3">
@@ -260,6 +269,7 @@ export function ProductDetailClient({
                   </span>
                   <button
                     type="button"
+                    disabled={remaining !== undefined && quantity >= remaining}
                     onClick={() => setQuantity((q) => q + 1)}
                     aria-label="Increase quantity"
                     className="px-3.5 py-3.5 text-charcoal/70 hover:text-charcoal"
@@ -271,6 +281,7 @@ export function ProductDetailClient({
                 {/* Add to Bag */}
                 <button
                   type="button"
+                  disabled={remaining === 0}
                   onClick={handleAddToCart}
                   className="flex flex-1 items-center justify-center gap-2 bg-charcoal px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-ivory transition-opacity hover:opacity-90"
                 >
@@ -280,7 +291,7 @@ export function ProductDetailClient({
                     </>
                   ) : (
                     <>
-                      <ShoppingBag className="h-4 w-4" /> Add to Bag
+                      <ShoppingBag className="h-4 w-4" /> {remaining === 0 ? "Unavailable" : "Add to Bag"}
                     </>
                   )}
                 </button>
@@ -288,7 +299,7 @@ export function ProductDetailClient({
                 {/* Wishlist */}
                 <button
                   type="button"
-                  onClick={() => toggleWishlist(product.id, product.name)}
+                  onClick={() => toggleWishlist(product.slug, product.name, product.id)}
                   aria-label={saved ? "Remove from wishlist" : "Save to wishlist"}
                   aria-pressed={saved}
                   className="flex w-12 shrink-0 items-center justify-center border border-beige transition-colors hover:border-charcoal"

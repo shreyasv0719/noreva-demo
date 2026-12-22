@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import {
-  PRODUCTS,
-  getProductBySlug,
-  getRelatedProducts,
-} from "@/lib/products";
+import { getRelatedProducts } from "@/lib/products";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { fetchCatalogProducts, fetchProductBySlug } from "@/lib/catalog";
 import { SITE_CONFIG } from "@/lib/config";
+import { storefrontMetadata } from "@/lib/storefront-metadata";
 import { ProductDetailClient } from "@/components/ProductDetailClient";
-
-export function generateStaticParams() {
-  return PRODUCTS.map((p) => ({ slug: p.slug }));
-}
 
 export async function generateMetadata({
   params,
@@ -18,23 +13,17 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const product = await fetchProductBySlug(slug);
   if (!product) {
     return { title: "Product Not Found" };
   }
 
-  return {
+  return storefrontMetadata({
     title: product.name,
-    description: `${product.subtitle}. ${product.description}`,
-    alternates: {
-      canonical: `/product/${product.slug}`,
-    },
-    openGraph: {
-      title: `${product.name} — NOREVA`,
-      description: product.subtitle,
-      images: [product.images[0]],
-    },
-  };
+    description: [product.subtitle, product.description].filter(Boolean).join(" — "),
+    path: `/product/${product.slug}`,
+    image: product.images[0],
+  });
 }
 
 export default async function ProductPage({
@@ -43,12 +32,22 @@ export default async function ProductPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const product = await fetchProductBySlug(slug);
   if (!product) {
+    const { source } = await fetchCatalogProducts();
+    if (source === "local-fallback" && isSupabaseConfigured()) {
+      return (
+        <div className="mx-auto max-w-[1440px] px-5 pb-24 pt-36">
+          <h1 className="font-display text-3xl font-bold">Catalogue temporarily unavailable</h1>
+          <p className="mt-3 text-sm text-muted">This piece cannot be checked while the live catalogue is unavailable. Please try again later.</p>
+        </div>
+      );
+    }
     notFound();
   }
 
-  const related = getRelatedProducts(product, 4);
+  const { products } = await fetchCatalogProducts();
+  const related = getRelatedProducts(product, 4, products);
 
   // Accurate Product + Breadcrumb JSON-LD (no invented reviews/ratings)
   const productJsonLd = {
@@ -56,7 +55,7 @@ export default async function ProductPage({
     "@type": "Product",
     name: product.name,
     description: product.description,
-    image: product.images.map((img) => `${SITE_CONFIG.url}${img}`),
+    image: product.images.map((img) => new URL(img, SITE_CONFIG.url).toString()),
     sku: product.id,
     brand: {
       "@type": "Brand",

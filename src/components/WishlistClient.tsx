@@ -4,13 +4,14 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRight, Heart } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { PRODUCTS } from "@/lib/products";
+import { matchesWishlistEntry } from "@/lib/storefront-state";
+import type { Product } from "@/lib/products";
 import { ProductCard } from "./ProductCard";
 
-export function WishlistClient() {
+export function WishlistClient({ products }: { products: Product[] }) {
   const { wishlist, isHydrated } = useStore();
 
-  const savedProducts = PRODUCTS.filter((p) => wishlist.includes(p.id));
+  const savedProducts = products.filter((p) => wishlist.some((entry) => matchesWishlistEntry(entry, p)));
 
   if (!isHydrated) {
     return (

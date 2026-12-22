@@ -6,8 +6,11 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { PRODUCTS } from "@/lib/products";
+import { migrateWishlist } from "@/lib/storefront-state";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Heart, ShoppingBag, X } from "lucide-react";
 
@@ -32,22 +35,30 @@ interface ToastMessage {
 
 interface StoreContextValue {
   cart: CartItem[];
-  wishlist: string[]; // product IDs
+  wishlist: string[]; // slugs and unresolved legacy IDs
   cartCount: number;
   wishlistCount: number;
-  subtotal: number;
   isHydrated: boolean;
   addToCart: (item: Omit<CartItem, "key">) => void;
   removeFromCart: (key: string) => void;
   updateQuantity: (key: string, quantity: number) => void;
   clearCart: () => void;
-  toggleWishlist: (productId: string, productName?: string) => void;
-  isWishlisted: (productId: string) => boolean;
+  toggleWishlist: (slug: string, productName?: string, productId?: string) => void;
+  isWishlisted: (slug: string, productId?: string) => boolean;
   notify: (text: string, type?: ToastMessage["type"]) => void;
 }
 
 const CART_STORAGE_KEY = "noreva_cart_v1";
 const WISHLIST_STORAGE_KEY = "noreva_wishlist_v1";
+
+function isStoredCartItem(value: unknown): value is CartItem {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return ["key", "productId", "slug", "name", "image", "size", "color", "colorHex"]
+    .every((field) => typeof item[field] === "string") &&
+    typeof item.price === "number" && Number.isFinite(item.price) &&
+    typeof item.quantity === "number" && Number.isInteger(item.quantity) && item.quantity > 0;
+}
 
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
 
@@ -57,29 +68,47 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [isHydrated, setIsHydrated] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Safe hydration from localStorage
+  const storageWritable = useRef({ cart: true, wishlist: true });
+
+  // Read each saved list independently and leave unreadable data untouched.
   useEffect(() => {
-    try {
-      const savedCart = window.localStorage.getItem(CART_STORAGE_KEY);
-      if (savedCart) {
-        const parsed = JSON.parse(savedCart);
-        if (Array.isArray(parsed)) setCart(parsed);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const savedCart = window.localStorage.getItem(CART_STORAGE_KEY);
+        if (savedCart) {
+          const parsed = JSON.parse(savedCart);
+          if (Array.isArray(parsed)) {
+            if (!parsed.every(isStoredCartItem)) storageWritable.current.cart = false;
+            setCart(parsed.filter(isStoredCartItem));
+          } else storageWritable.current.cart = false;
+        }
+      } catch {
+        storageWritable.current.cart = false;
       }
-      const savedWishlist = window.localStorage.getItem(WISHLIST_STORAGE_KEY);
-      if (savedWishlist) {
-        const parsed = JSON.parse(savedWishlist);
-        if (Array.isArray(parsed)) setWishlist(parsed);
+      try {
+        const savedWishlist = window.localStorage.getItem(WISHLIST_STORAGE_KEY);
+        if (savedWishlist) {
+          const parsed = JSON.parse(savedWishlist);
+          if (Array.isArray(parsed)) {
+            if (!parsed.every((entry) => typeof entry === "string")) {
+              storageWritable.current.wishlist = false;
+            }
+            setWishlist(migrateWishlist(parsed.filter((entry): entry is string => typeof entry === "string"), PRODUCTS));
+          } else storageWritable.current.wishlist = false;
+        }
+      } catch {
+        storageWritable.current.wishlist = false;
       }
-    } catch {
-      // Ignore storage errors (private mode / quota)
-    } finally {
       setIsHydrated(true);
-    }
+    });
+    return () => { active = false; };
   }, []);
 
   // Persist cart
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!isHydrated || !storageWritable.current.cart) return;
     try {
       window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
     } catch {
@@ -89,7 +118,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // Persist wishlist
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!isHydrated || !storageWritable.current.wishlist) return;
     try {
       window.localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlist));
     } catch {
@@ -143,28 +172,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleWishlist = useCallback(
-    (productId: string, productName?: string) => {
+    (slug: string, productName?: string, productId?: string) => {
       setWishlist((prev) => {
-        const exists = prev.includes(productId);
+        const exists = prev.includes(slug) || Boolean(productId && prev.includes(productId));
         if (exists) {
           notify(
             productName ? `Removed ${productName} from wishlist` : "Removed from wishlist",
             "wishlist"
           );
-          return prev.filter((id) => id !== productId);
+          return prev.filter((id) => id !== slug && id !== productId);
         }
         notify(
           productName ? `Saved ${productName} to wishlist` : "Saved to wishlist",
           "wishlist"
         );
-        return [...prev, productId];
+        return [...prev, slug];
       });
     },
     [notify]
   );
 
   const isWishlisted = useCallback(
-    (productId: string) => wishlist.includes(productId),
+    (slug: string, productId?: string) => wishlist.includes(slug) || Boolean(productId && wishlist.includes(productId)),
     [wishlist]
   );
 
@@ -175,18 +204,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const wishlistCount = wishlist.length;
 
-  const subtotal = useMemo(
-    () => cart.reduce((sum, item) => sum + item.price * item.quantity, 0),
-    [cart]
-  );
-
   const value = useMemo(
     () => ({
       cart,
       wishlist,
       cartCount,
       wishlistCount,
-      subtotal,
       isHydrated,
       addToCart,
       removeFromCart,
@@ -201,7 +224,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       wishlist,
       cartCount,
       wishlistCount,
-      subtotal,
       isHydrated,
       addToCart,
       removeFromCart,

@@ -2,8 +2,9 @@ import React from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { SITE_CONFIG, buildWhatsAppUrl } from "@/lib/config";
+import type { CollectionInfo } from "@/lib/products";
 
-export function Footer() {
+export function Footer({ categories }: { categories: CollectionInfo[] }) {
   const year = new Date().getFullYear();
 
   return (
@@ -46,38 +47,13 @@ export function Footer() {
                   New Arrivals
                 </Link>
               </li>
-              <li>
-                <Link
-                  href="/collections/streetwear"
-                  className="transition-colors hover:text-ivory"
-                >
-                  Streetwear
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/collections/essentials"
-                  className="transition-colors hover:text-ivory"
-                >
-                  Essentials
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/collections/outerwear"
-                  className="transition-colors hover:text-ivory"
-                >
-                  Outerwear
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/collections/accessories"
-                  className="transition-colors hover:text-ivory"
-                >
-                  Accessories
-                </Link>
-              </li>
+              {categories.filter(category => category.slug !== "new-arrivals").map(category => (
+                <li key={category.slug}>
+                  <Link href={`/collections/${category.slug}`} className="transition-colors hover:text-ivory">
+                    {category.title}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 

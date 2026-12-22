@@ -2,25 +2,30 @@
 
 import React, { useMemo, useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
-import { CATEGORIES, CategorySlug, Product } from "@/lib/products";
+import { CATEGORIES, CollectionInfo, Product } from "@/lib/products";
 import { ProductCard } from "./ProductCard";
 
 type SortOption = "popular" | "newest" | "price-asc" | "price-desc";
 
 export function ShopClient({
   initialProducts,
+  categories = CATEGORIES,
   heading = "All Products",
   eyebrow = "Season 04 Catalogue",
   description = "Contemporary streetwear, refined essentials, architectural outerwear, and minimalist leather objects.",
   hideCategoryFilter = false,
+  sectionHeading = false,
 }: {
   initialProducts: Product[];
+  categories?: CollectionInfo[];
   heading?: string;
   eyebrow?: string;
   description?: string;
   hideCategoryFilter?: boolean;
+  sectionHeading?: boolean;
 }) {
-  const [selectedCategory, setSelectedCategory] = useState<CategorySlug | "all">(
+  const Heading = sectionHeading ? "h2" : "h1";
+  const [selectedCategory, setSelectedCategory] = useState<string>(
     "all"
   );
   const [sortBy, setSortBy] = useState<SortOption>("popular");
@@ -71,9 +76,9 @@ export function ShopClient({
           {eyebrow}
         </p>
         <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <h1 className="font-display text-4xl font-bold uppercase tracking-[-0.03em] sm:text-6xl">
+          <Heading className="font-display text-4xl font-bold uppercase tracking-[-0.03em] sm:text-6xl">
             {heading}
-          </h1>
+          </Heading>
           <p className="max-w-md text-sm leading-relaxed text-muted">
             {description}
           </p>
@@ -101,7 +106,7 @@ export function ShopClient({
             >
               All ({initialProducts.length})
             </button>
-            {CATEGORIES.map((cat) => {
+            {categories.map((cat) => {
               const count = initialProducts.filter(
                 (p) => p.category === cat.slug
               ).length;
@@ -109,7 +114,7 @@ export function ShopClient({
                 <button
                   key={cat.slug}
                   type="button"
-                  onClick={() => setSelectedCategory(cat.slug as CategorySlug)}
+                  onClick={() => setSelectedCategory(cat.slug)}
                   aria-pressed={selectedCategory === cat.slug}
                   className={`border px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] transition-colors ${
                     selectedCategory === cat.slug

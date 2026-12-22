@@ -1,12 +1,12 @@
 import "server-only";
 import {
   CATEGORIES,
-  CategorySlug,
   PRODUCTS,
   Product,
   ProductColor,
 } from "./products";
 import { createServerSupabase } from "./supabase/server";
+import { isProductImageSource } from "./product-display";
 import { isSupabaseConfigured } from "./supabase/env";
 
 interface DbProductRow {
@@ -25,6 +25,8 @@ interface DbProductRow {
   details: string[] | null;
   stock_quantity: number;
   is_featured: boolean;
+  is_new?: boolean;
+  is_bestseller?: boolean;
   is_active: boolean;
   popularity: number;
   created_at: string;
@@ -32,9 +34,10 @@ interface DbProductRow {
 }
 
 function mapDbProduct(row: DbProductRow): Product & { stockQuantity: number } {
-  const catSlug = (row.categories?.slug || "streetwear") as CategorySlug;
-  const collections = [catSlug];
-  if (row.is_featured) collections.push("new-arrivals", "bestsellers");
+  const catSlug = row.categories?.slug || "uncategorized";
+  const collections: string[] = [catSlug];
+  if (row.is_new) collections.push("new-arrivals");
+  if (row.is_bestseller) collections.push("bestsellers");
 
   return {
     id: row.id,
@@ -58,23 +61,25 @@ function mapDbProduct(row: DbProductRow): Product & { stockQuantity: number } {
       Array.isArray(row.available_colours) && row.available_colours.length > 0
         ? row.available_colours
         : [{ name: "Default", hex: "#141413" }],
-    images:
-      Array.isArray(row.images) && row.images.length > 0
-        ? row.images
-        : ["/images/prod-wool-overcoat.jpg"],
-    isNew: row.is_featured,
-    isBestseller: row.popularity >= 88,
+    images: Array.isArray(row.images) ? row.images.filter(isProductImageSource) : [],
+    isFeatured: row.is_featured,
+    isNew: row.is_new === true,
+    isBestseller: row.is_bestseller === true,
     isSale:
       row.original_price != null && Number(row.original_price) > Number(row.price),
     popularity: row.popularity ?? 0,
     releaseDate: row.created_at?.slice(0, 10) || "2026-11-01",
     stockQuantity: row.stock_quantity,
+    catalogOptionsKnown: Array.isArray(row.available_sizes) && row.available_sizes.length > 0 &&
+      row.available_sizes.every(size => typeof size === "string" && Boolean(size.trim())) &&
+      Array.isArray(row.available_colours) && row.available_colours.length > 0 &&
+      row.available_colours.every(color => color && typeof color.name === "string" && Boolean(color.name.trim())),
   };
 }
 
 /**
  * Fetches active products from Supabase PostgreSQL when configured.
- * Falls back cleanly to static local catalog only when Supabase env vars are absent.
+ * Falls back to the local catalog when Supabase is unavailable.
  */
 export async function fetchCatalogProducts(): Promise<{
   products: Product[];
@@ -94,7 +99,15 @@ export async function fetchCatalogProducts(): Promise<{
       .eq("is_active", true)
       .order("popularity", { ascending: false });
 
-    if (error || !data || data.length === 0) {
+    if (process.env.NODE_ENV === "development") {
+      console.log("[NOREVA CATALOG]", {
+        source: error ? "query-error" : "supabase",
+        productCount: data?.length ?? 0,
+        error: error?.message ?? null,
+      });
+    }
+
+    if (error || !data) {
       return { products: PRODUCTS, source: "local-fallback" };
     }
 
@@ -117,9 +130,9 @@ export async function fetchProductBySlug(slug: string): Promise<Product | null> 
           .select("*, categories(slug, name)")
           .eq("slug", slug)
           .eq("is_active", true)
-          .single();
-        if (!error && data) {
-          return mapDbProduct(data as unknown as DbProductRow);
+          .maybeSingle();
+        if (!error) {
+          return data ? mapDbProduct(data as unknown as DbProductRow) : null;
         }
       }
     } catch {

@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { ProductImage } from "./ProductImage";
+import { resolveCartDisplay } from "@/lib/product-display";
 import {
   ArrowRight,
-  Check,
   MessageCircle,
   Minus,
   Plus,
@@ -13,23 +12,34 @@ import {
   Trash2,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { formatPrice } from "@/lib/products";
+import { formatPrice, type Product } from "@/lib/products";
+import { availabilityMessages, evaluateCartAvailability, getBagTotals } from "@/lib/storefront-state";
 import { buildWhatsAppUrl } from "@/lib/config";
+import { CatalogAvailabilityNotice } from "./CatalogAvailabilityNotice";
 
-export function CartClient() {
+export function CartClient({ products, source }: { products: Product[]; source: "supabase" | "local-fallback" }) {
   const {
-    cart,
-    subtotal,
+    cart: storedCart,
     cartCount,
     isHydrated,
     updateQuantity,
     removeFromCart,
     clearCart,
   } = useStore();
-  const [demoModalOpen, setDemoModalOpen] = useState(false);
 
-  const shippingEstimate = subtotal >= 250 || subtotal === 0 ? 0 : 18;
-  const total = subtotal + shippingEstimate;
+  const availability = evaluateCartAvailability(storedCart, products, source);
+  const hasUnavailable = availability.lines.some(({ product }) => !product);
+  const cart = availability.lines.map(({ item, product, issues, canIncrease }) => ({
+    ...item,
+    ...resolveCartDisplay(item, product, source),
+    issues,
+    canIncrease,
+    resolved: Boolean(product),
+  }));
+  const totals = getBagTotals(cart);
+  const subtotal = totals?.subtotal ?? 0;
+  const shippingEstimate = totals?.shipping ?? 0;
+  const total = totals?.total ?? 0;
 
   const bagWhatsAppSummary = cart
     .map(
@@ -95,34 +105,23 @@ export function CartClient() {
                 key={item.key}
                 className="flex gap-5 py-6 first:pt-0 sm:gap-6"
               >
-                <Link
-                  href={`/product/${item.slug}`}
-                  className="relative aspect-[3/4] w-24 shrink-0 overflow-hidden bg-stone sm:w-28"
-                >
-                  <Image
-                    src={item.image}
-                    alt={item.name}
-                    fill
-                    sizes="120px"
-                    className="object-cover object-top"
-                  />
-                </Link>
+                <div className="relative aspect-[3/4] w-24 shrink-0 overflow-hidden bg-stone sm:w-28">
+                  <ProductImage src={item.image} alt={item.name} sizes="120px" className="object-cover object-top" />
+                  {item.resolved && <Link href={`/product/${item.slug}`} aria-label={`View ${item.name}`} className="absolute inset-0" />}
+                </div>
 
                 <div className="flex flex-1 flex-col justify-between">
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <Link
-                        href={`/product/${item.slug}`}
-                        className="font-display text-base font-semibold leading-snug hover:opacity-70 sm:text-lg"
-                      >
-                        {item.name}
-                      </Link>
+                      {item.resolved ? (
+                        <Link href={`/product/${item.slug}`} className="font-display text-base font-semibold leading-snug hover:opacity-70 sm:text-lg">{item.name}</Link>
+                      ) : <span className="font-display text-base font-semibold leading-snug sm:text-lg">{item.name}</span>}
                       <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-muted">
                         <span>Size: {item.size}</span>
                         <span className="flex items-center gap-1.5">
                           <span
                             className="inline-block h-2.5 w-2.5 rounded-full border border-charcoal/20"
-                            style={{ backgroundColor: item.colorHex }}
+                            style={{ backgroundColor: item.colorHex ?? "transparent" }}
                           />
                           {item.color}
                         </span>
@@ -130,10 +129,18 @@ export function CartClient() {
                     </div>
 
                     <p className="font-medium text-charcoal">
-                      {formatPrice(item.price * item.quantity)}
+                      {item.price === null ? "Price unavailable" : formatPrice(item.price * item.quantity)}
                     </p>
                   </div>
 
+                  {item.catalogueState !== "current" && <p className="mt-2 text-xs font-semibold text-terracotta">
+                    {item.catalogueState === "unavailable" ? "Product unavailable" : "Availability unverified"}
+                  </p>}
+                  {item.issues.length > 0 && (
+                    <ul className="mt-3 space-y-1 text-xs text-terracotta">
+                      {item.issues.map(issue => <li key={issue}>{availabilityMessages[issue]}</li>)}
+                    </ul>
+                  )}
                   <div className="mt-5 flex items-center justify-between">
                     <div className="flex items-center border border-beige bg-ivory-light">
                       <button
@@ -154,8 +161,9 @@ export function CartClient() {
                         onClick={() =>
                           updateQuantity(item.key, item.quantity + 1)
                         }
+                        disabled={!item.canIncrease}
                         aria-label={`Increase quantity of ${item.name}`}
-                        className="px-3 py-2 text-charcoal/70 hover:text-charcoal"
+                        className="px-3 py-2 text-charcoal/70 hover:text-charcoal disabled:opacity-35"
                       >
                         <Plus className="h-3 w-3" />
                       </button>
@@ -186,19 +194,19 @@ export function CartClient() {
               <div className="mt-6 space-y-3 border-b border-beige pb-5 text-sm">
                 <div className="flex justify-between text-muted">
                   <span>Subtotal</span>
-                  <span className="text-charcoal">{formatPrice(subtotal)}</span>
+                  <span className="text-charcoal">{hasUnavailable ? "Unavailable" : formatPrice(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-muted">
                   <span>Estimated Shipping</span>
                   <span className="text-charcoal">
-                    {shippingEstimate === 0
+                    {hasUnavailable ? "Unavailable" : shippingEstimate === 0
                       ? "Complimentary"
                       : formatPrice(shippingEstimate)}
                   </span>
                 </div>
-                {shippingEstimate > 0 && (
+                {!hasUnavailable && shippingEstimate > 0 && (
                   <p className="text-[11px] text-muted">
-                    Demo note: Free shipping applies on orders $250+.
+                    Demo note: Free shipping applies on orders ₹250+.
                   </p>
                 )}
               </div>
@@ -208,21 +216,32 @@ export function CartClient() {
                   Total
                 </span>
                 <span className="font-display text-2xl font-bold">
-                  {formatPrice(total)}
+                  {hasUnavailable ? "Unavailable" : formatPrice(total)}
                 </span>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setDemoModalOpen(true)}
-                className="mt-7 w-full bg-charcoal py-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-ivory transition-opacity hover:opacity-90"
-              >
-                Proceed to Demo Checkout
-              </button>
+              {source === "local-fallback" && (
+                <CatalogAvailabilityNotice />
+              )}
+              {hasUnavailable && (
+                <p className="mt-4 text-xs text-muted">Some saved pieces are unavailable in the current catalogue. They remain in your bag.</p>
+              )}
+              {!availability.canCheckout && (
+                <p role="status" className="mt-4 text-xs text-muted">Checkout is unavailable until all items have verified availability. Your saved items remain in the bag.</p>
+              )}
+              {!availability.canCheckout ? (
+                <button type="button" disabled className="mt-7 w-full bg-charcoal py-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-ivory opacity-50">
+                  Checkout Preview Unavailable
+                </button>
+              ) : (
+                <Link href="/checkout" className="mt-7 block w-full bg-charcoal py-4 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-ivory transition-opacity hover:opacity-90">
+                  View Checkout Preview
+                </Link>
+              )}
 
               <a
                 href={buildWhatsAppUrl(
-                  `Hi NOREVA, I'd like to enquire about my bag:\n${bagWhatsAppSummary}\nEstimated Total: ${formatPrice(total)}`
+                  `Hi NOREVA, I'd like to enquire about my bag:\n${bagWhatsAppSummary}\nEstimated Total: ${hasUnavailable ? "Unavailable" : formatPrice(total)}`
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -247,63 +266,6 @@ export function CartClient() {
         </div>
       )}
 
-      {/* Demo Checkout Modal */}
-      {demoModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="demo-checkout-title"
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-charcoal/60 p-5 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-md border border-beige bg-ivory p-8 shadow-2xl">
-            <div className="inline-flex h-10 w-10 items-center justify-center bg-charcoal text-ivory">
-              <Check className="h-5 w-5" />
-            </div>
-            <h2
-              id="demo-checkout-title"
-              className="mt-5 font-display text-2xl font-bold uppercase"
-            >
-              Demo Checkout Flow
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted">
-              This is a frontend concept demonstration for NOREVA. No real
-              payment information is collected and no real order is placed.
-            </p>
-            <div className="mt-5 border-t border-beige pt-4 text-xs text-muted">
-              <div className="flex justify-between">
-                <span>Items in bag:</span>
-                <span className="font-medium text-charcoal">{cartCount}</span>
-              </div>
-              <div className="mt-1 flex justify-between">
-                <span>Estimated total:</span>
-                <span className="font-medium text-charcoal">
-                  {formatPrice(total)}
-                </span>
-              </div>
-            </div>
-            <div className="mt-7 flex flex-col gap-2.5">
-              <a
-                href={buildWhatsAppUrl(
-                  `Hi NOREVA, I'd like to enquire about my demo bag:\n${bagWhatsAppSummary}`
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 bg-charcoal py-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-ivory hover:opacity-85"
-              >
-                <MessageCircle className="h-4 w-4" />
-                Send Enquiry on WhatsApp
-              </a>
-              <button
-                type="button"
-                onClick={() => setDemoModalOpen(false)}
-                className="border border-beige py-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-charcoal hover:border-charcoal"
-              >
-                Close Preview
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

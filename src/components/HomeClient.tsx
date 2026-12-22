@@ -5,8 +5,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowDown, ArrowRight, ArrowUpRight, Check } from "lucide-react";
-import { CATEGORIES, LOOKBOOK_ENTRIES, PRODUCTS } from "@/lib/products";
+import { LOOKBOOK_ENTRIES, type CollectionInfo, type Product } from "@/lib/products";
 import { ProductCard } from "./ProductCard";
+import { ProductImage } from "./ProductImage";
 import {
   EDITORIAL_EASE,
   MaskReveal,
@@ -15,7 +16,7 @@ import {
   StaggerItem,
 } from "./MotionPrimitives";
 
-export function HomeClient() {
+export function HomeClient({ products, categories }: { products: Product[]; categories: CollectionInfo[] }) {
   const prefersReduced = useReducedMotion();
   const heroRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
@@ -33,8 +34,8 @@ export function HomeClient() {
   >("idle");
   const [newsletterMessage, setNewsletterMessage] = useState("");
 
-  const newCollection = PRODUCTS.filter((p) => p.isNew).slice(0, 4);
-  const bestsellers = PRODUCTS.slice(0, 8);
+  const featured = products.filter((p) => p.isFeatured ?? p.isNew).slice(0, 4);
+  const showcase = products.slice(0, 8);
   const lookbookPreview = LOOKBOOK_ENTRIES.slice(1, 5);
 
   const handleNewsletter = (e: React.FormEvent) => {
@@ -175,30 +176,29 @@ export function HomeClient() {
         <RevealText className="flex flex-col items-start justify-between gap-6 border-b border-beige pb-8 sm:flex-row sm:items-end">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted">
-              01 / Season Drop 04
+              01 / Featured Collection
             </p>
             <h2 className="mt-2 font-display text-3xl font-bold uppercase leading-[0.98] tracking-[-0.03em] sm:text-5xl">
-              Fresh out of
+              Featured
               <br />
-              the <span className="font-serif font-normal italic">ordinary.</span>
+              <span className="font-serif font-normal italic">pieces.</span>
             </h2>
           </div>
           <div className="flex flex-col items-start gap-3 sm:items-end">
             <p className="max-w-xs text-sm text-muted sm:text-right">
-              Explore the latest NOREVA collection — architectural silhouettes cut in
-              heavyweight natural textiles.
+              Explore featured NOREVA pieces and architectural silhouettes.
             </p>
             <Link
-              href="/collections/new-arrivals"
+              href="/shop"
               className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-charcoal underline underline-offset-4 transition-opacity hover:opacity-65"
             >
-              View New Arrivals <ArrowUpRight className="h-3.5 w-3.5" />
+              View Catalogue <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </RevealText>
 
         <StaggerGroup className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
-          {newCollection.map((product, idx) => (
+          {featured.map((product, idx) => (
             <StaggerItem key={product.id}>
               <ProductCard product={product} priority={idx < 2} />
             </StaggerItem>
@@ -227,16 +227,15 @@ export function HomeClient() {
           </RevealText>
 
           <StaggerGroup className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {CATEGORIES.map((category) => (
+            {categories.map((category) => (
               <StaggerItem key={category.slug}>
                 <Link
                   href={`/collections/${category.slug}`}
                   className="group relative block aspect-[3/4] overflow-hidden bg-charcoal"
                 >
-                  <Image
+                  <ProductImage
                     src={category.image}
                     alt={`${category.title} collection`}
-                    fill
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                     className="object-cover object-top transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
                   />
@@ -324,7 +323,7 @@ export function HomeClient() {
               03 / Signature Archive
             </p>
             <h2 className="mt-2 font-display text-3xl font-bold uppercase tracking-[-0.03em] sm:text-5xl">
-              Bestsellers
+              Catalogue Showcase
             </h2>
           </div>
           <Link
@@ -336,7 +335,7 @@ export function HomeClient() {
         </RevealText>
 
         <StaggerGroup className="mt-10 grid grid-cols-2 gap-x-4 gap-y-12 sm:gap-x-6 lg:grid-cols-4">
-          {bestsellers.map((product) => (
+          {showcase.map((product) => (
             <StaggerItem key={product.id}>
               <ProductCard product={product} />
             </StaggerItem>

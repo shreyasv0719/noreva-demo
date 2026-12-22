@@ -1,19 +1,19 @@
+import { storefrontMetadata } from "@/lib/storefront-metadata";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { LOOKBOOK_ENTRIES, PRODUCTS } from "@/lib/products";
+import { fetchCatalogProducts } from "@/lib/catalog";
+import { LOOKBOOK_ENTRIES } from "@/lib/products";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = storefrontMetadata({
   title: "Lookbook — Season 04",
-  description:
-    "Explore the NOREVA Season 04 editorial lookbook — monochrome architecture, textured outerwear, and contemporary streetwear styling.",
-  alternates: {
-    canonical: "/lookbook",
-  },
-};
+  description: "Explore the NOREVA Season 04 editorial lookbook, featuring contemporary streetwear and textured outerwear.",
+  path: "/lookbook",
+});
 
-export default function LookbookPage() {
+export default async function LookbookPage() {
+  const { products } = await fetchCatalogProducts();
   return (
     <div className="mx-auto max-w-[1440px] px-5 pb-24 pt-32 sm:px-8 lg:px-12 lg:pt-40">
       {/* Header */}
@@ -50,7 +50,7 @@ export default function LookbookPage() {
               : "aspect-[4/5]";
 
           const featuredProducts = entry.featuredSlugs
-            .map((slug) => PRODUCTS.find((p) => p.slug === slug))
+            .map((slug) => products.find((p) => p.slug === slug))
             .filter(Boolean);
 
           return (

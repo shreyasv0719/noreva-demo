@@ -1,14 +1,12 @@
+import { storefrontMetadata } from "@/lib/storefront-metadata";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = storefrontMetadata({
   title: "Shipping & Returns",
-  description:
-    "Concept store information regarding demo shipping, sizing exchanges, and returns for NOREVA.",
-  alternates: {
-    canonical: "/shipping-returns",
-  },
-};
+  description: "Read NOREVA’s illustrative shipping, returns and sizing information.",
+  path: "/shipping-returns",
+});
 
 export default function ShippingReturnsPage() {
   return (
