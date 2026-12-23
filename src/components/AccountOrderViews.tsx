@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ClipboardList } from "lucide-react";
 import { ProductImage } from "./ProductImage";
+import { OrderProgress } from "./OrderProgress";
 import { ACCOUNT_PAGE_SIZE, type AccountOrderResult, type AccountOrdersResult } from "@/lib/account-orders";
 
 const panel = "border border-beige bg-ivory-light p-6 sm:p-9";
@@ -36,7 +37,7 @@ export function AccountOrderHistory({ result }: { result: AccountOrdersResult })
       {result.orders.map(order => <article key={order.id} className="flex flex-wrap items-center justify-between gap-4 py-5">
         <div>
           <Link href={"/account/orders/" + order.id} className={link}>{order.order_number}</Link>
-          <p className="mt-1 text-xs text-muted">{date(order.created_at)} · {labels[order.order_status] ?? order.order_status}</p>
+          <p className="mt-1 text-xs text-muted">{date(order.created_at)} · {labels[order.order_status] ?? order.order_status} · Payment {labels[order.payment_status] ?? order.payment_status}</p>
         </div>
         <p className="font-display text-lg font-semibold">{money(order.total_amount, order.currency)}</p>
       </article>)}
@@ -65,8 +66,9 @@ export function AccountOrderDetail({ result }: { result: AccountOrderResult }) {
     <header className="mt-5 border-b border-beige pb-8">
       <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted">Client Atelier / Order</p>
       <h1 className="mt-2 break-words font-display text-3xl font-bold uppercase sm:text-5xl">{order.order_number}</h1>
-      <p className="mt-3 text-sm text-muted">{date(order.created_at)} · {labels[order.order_status] ?? order.order_status}</p>
+      <p className="mt-3 text-sm text-muted">{date(order.created_at)} · {labels[order.order_status] ?? order.order_status} · Payment {labels[order.payment_status] ?? order.payment_status}</p>
     </header>
+    <OrderProgress status={order.order_status} />
     <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(240px,1fr)]">
       <section className={panel}>
         <h2 className="font-display text-xl font-bold uppercase">Purchased pieces</h2>

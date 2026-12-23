@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NOREVA
 
-## Getting Started
+A Next.js storefront and studio dashboard for the NOREVA clothing catalogue.
 
-First, run the development server:
+## Local development
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. Run the checks with
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npx tsc --noEmit --incremental false
+npm run lint
+node --test tests/*.test.mjs
+npm run build
+npm run start
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Current scope
 
-## Learn More
+The storefront includes catalogue browsing, search, wishlist and cart. The checkout remains a preview. Admin product forms preview changes locally and do not persist them. Order and customer views depend on available catalogue and account services.
 
-To learn more about Next.js, take a look at the following resources:
+Contact enquiries use the configured email provider. The form reports an unavailable service when delivery cannot be completed. Fulfilment email templates are prepared for future order-status integration and are not sent automatically.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deployment preparation
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The application uses the following non-secret configuration names. Values belong in the deployment environment, never in source control.
 
-## Deploy on Vercel
+- `NEXT_PUBLIC_SITE_URL` for canonical URLs.
+- `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` for the existing catalogue integration.
+- `NEXT_PUBLIC_WHATSAPP_NUMBER` for the storefront contact link.
+- `EMAIL_FROM`, `RESEND_API_KEY`, and `CONTACT_EMAIL` for contact delivery. The existing `ADMIN_NOTIFICATION_EMAIL` is used as the contact inbox when `CONTACT_EMAIL` is absent.
+- `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` is optional.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Authentication and payment provider configuration require independent review before launch. Payment processing and persistent admin changes are not enabled by this work.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+For Vercel, use the Next.js project preset and the repository's `npm run build` command. Check the production build and preview deployment before any public release. Local environment files are excluded by the repository's Git ignore rules.
+
+No deployment is performed by these instructions.

@@ -248,7 +248,7 @@ export function ProductDetailClient({
 
             {remaining !== undefined && (
               <p className="mt-4 text-xs text-muted">
-                {remaining === 0 ? "No additional stock available." : `${remaining} available`}
+                {product.stockQuantity === 0 ? "Out of stock." : remaining === 0 ? "No additional stock available." : `${remaining} available`}
               </p>
             )}
             {/* Quantity + Actions */}

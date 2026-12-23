@@ -82,7 +82,7 @@ export async function fetchAdminDashboard(): Promise<DashboardResult> {
     async function recentOrders(): Promise<OrdersResult> {
       try {
         const { data, error } = await db!.from("orders")
-          .select("id, order_number, customer_name, total_amount, currency, order_status, created_at")
+          .select("id, order_number, customer_name, total_amount, currency, order_status, payment_status, created_at")
           .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(4);
         return error || !data ? { status: "unavailable" } : { status: "ready", orders: data as unknown as Extract<OrdersResult, { status: "ready" }>["orders"] };
       } catch {

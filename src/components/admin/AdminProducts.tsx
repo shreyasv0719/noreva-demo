@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Image from "next/image";
+import { ProductImage } from "@/components/ProductImage";
 import { useRouter } from "next/navigation";
 import { Package, Search } from "lucide-react";
-import type { AdminCatalogResult } from "@/lib/admin-catalog";
+import type { AdminCatalogProduct, AdminCatalogResult } from "@/lib/admin-catalog";
 import { formatPrice } from "@/lib/products";
+import { AdminProductForm } from "./AdminProductForm";
 
 const field = "min-h-11 w-full border border-beige bg-ivory-light px-3 text-sm text-charcoal focus:border-charcoal focus:outline-none";
 
@@ -13,6 +14,7 @@ export function AdminProducts({ catalog }: { catalog: AdminCatalogResult }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [stock, setStock] = useState("all");
+  const [editor, setEditor] = useState<{ product?: AdminCatalogProduct } | null>(null);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const products = catalog.status === "ready" ? catalog.products : [];
@@ -29,12 +31,30 @@ export function AdminProducts({ catalog }: { catalog: AdminCatalogResult }) {
     setStock("all");
   }
 
+  if (editor && catalog.status === "ready" && catalog.categories) {
+    return <>
+      <header className="mb-6 border-b border-beige pb-7">
+        <button type="button" onClick={() => setEditor(null)} className="text-xs font-semibold underline underline-offset-4">Back to products</button>
+        <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.23em] text-muted">Studio / Product preview</p>
+        <h1 className="mt-2 font-display text-3xl font-bold uppercase tracking-[-0.03em] sm:text-5xl">{editor.product ? "Edit product" : "Add product"}</h1>
+        <p className="mt-3 text-sm text-muted">Preview only. Nothing will be saved to the catalogue.</p>
+      </header>
+      <AdminProductForm product={editor.product} categories={catalog.categories}
+        otherSlugs={products.filter(p => p.id !== editor.product?.id).map(p => p.slug)}
+        onCancel={() => setEditor(null)} />
+    </>;
+  }
+
   return (
     <>
-      <header className="border-b border-beige pb-7">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.23em] text-muted">Studio / Catalogue</p>
-        <h1 className="mt-2 font-display text-3xl font-bold uppercase tracking-[-0.03em] sm:text-5xl">Products</h1>
-        <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">Browse the connected product catalogue and current stock. This view is read only.</p>
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-beige pb-7">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.23em] text-muted">Studio / Catalogue</p>
+          <h1 className="mt-2 font-display text-3xl font-bold uppercase tracking-[-0.03em] sm:text-5xl">Products</h1>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">Browse the connected catalogue and preview product changes locally.</p>
+        </div>
+        {catalog.status === "ready" && <button type="button" disabled={!catalog.categories?.length}
+          onClick={() => setEditor({})} className="bg-charcoal px-5 py-3 text-xs font-semibold uppercase tracking-wider text-ivory disabled:opacity-40">Add product preview</button>}
       </header>
       {catalog.status === "unavailable" ? (
         <section role="alert" className="mt-7 border border-beige bg-ivory-light p-6">
@@ -47,6 +67,9 @@ export function AdminProducts({ catalog }: { catalog: AdminCatalogResult }) {
         </section>
       ) : (
         <>
+          {!catalog.categories?.length && <p role="status" className="mt-5 border border-beige bg-stone p-4 text-sm text-muted">
+            Product previews require available categories. Refresh to try again.
+          </p>}
           <div className="my-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_1fr_1fr]">
             <label className="relative block">
               <span className="sr-only">Search products</span>
@@ -80,7 +103,7 @@ export function AdminProducts({ catalog }: { catalog: AdminCatalogResult }) {
             <div className="overflow-x-auto border border-beige bg-ivory-light">
               <table className="w-full min-w-[600px] text-left text-sm">
                 <thead className="border-b border-beige text-[10px] uppercase tracking-[0.15em] text-muted">
-                  <tr>{["Product", "Category", "Price", "Stock", "Status"].map((label) => <th scope="col" key={label} className="px-4 py-4 font-semibold">{label}</th>)}</tr>
+                  <tr>{["Product", "Category", "Price", "Stock", "Status", "Actions"].map((label) => <th scope="col" key={label} className="px-4 py-4 font-semibold">{label}</th>)}</tr>
                 </thead>
                 <tbody className="divide-y divide-beige">
                   {filtered.map((product) => (
@@ -88,15 +111,18 @@ export function AdminProducts({ catalog }: { catalog: AdminCatalogResult }) {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <div className="relative flex h-14 w-11 shrink-0 items-center justify-center overflow-hidden bg-stone">
-                            {product.image ? <Image src={product.image} alt="" fill sizes="44px" unoptimized={/^https?:\/\//i.test(product.image)} className="object-cover" /> : <Package aria-label="No product image" className="h-4 w-4 text-muted" />}
+                            {product.image ? <ProductImage src={product.image} alt="" sizes="44px" className="object-cover" /> : <Package aria-label="No product image" className="h-4 w-4 text-muted" />}
                           </div>
                           <span className="font-semibold">{product.name}</span>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-muted">{product.category}</td>
                       <td className="whitespace-nowrap px-4 py-3 font-medium">{formatPrice(product.price)}</td>
-                      <td className="px-4 py-3">{product.stock} <span className="text-xs text-muted">units</span></td>
+                      <td className="px-4 py-3">{product.stock > 0 ? <><span>{product.stock}</span> <span className="text-xs text-muted">units</span></> : <span className="text-xs text-terracotta">Out of stock</span>}</td>
                       <td className="px-4 py-3"><span className="bg-stone px-2 py-1 text-[10px] font-semibold uppercase tracking-wider">{product.active ? "Active" : "Inactive"}</span></td>
+                      <td className="px-4 py-3"><button type="button" disabled={!catalog.categories?.length}
+                        aria-label={"Preview editing " + product.name}
+                        onClick={() => setEditor({ product })} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-40">Edit preview</button></td>
                     </tr>
                   ))}
                 </tbody>

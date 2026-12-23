@@ -11,6 +11,7 @@ export type OrderSummary = {
   total_amount: number;
   currency: string;
   order_status: OrderStatus;
+  payment_status: string;
   created_at: string;
 };
 export type AdminOrder = OrderSummary & {
@@ -36,8 +37,8 @@ export type OrderResult =
   | { status: "ready"; order: AdminOrder; items: AdminOrderItem[] }
   | { status: "restricted" | "unavailable" | "not-found" };
 
-const summaryFields = "id, order_number, customer_name, total_amount, currency, order_status, created_at";
-const fields = "id, order_number, customer_name, customer_email, customer_phone, shipping_address, subtotal, shipping_cost, total_amount, currency, order_status, created_at";
+const summaryFields = "id, order_number, customer_name, total_amount, currency, order_status, payment_status, created_at";
+const fields = "id, order_number, customer_name, customer_email, customer_phone, shipping_address, subtotal, shipping_cost, total_amount, currency, order_status, payment_status, created_at";
 
 export async function fetchAdminOrders(): Promise<OrdersResult> {
   try {

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { OrderProgress } from "@/components/OrderProgress";
 import type { OrderSummary, OrderResult, OrdersResult, OrderStatus } from "@/lib/admin-orders";
 
 const labels: Record<OrderStatus, string> = {
@@ -54,7 +55,7 @@ function OrderTable({ orders }: { orders: OrderSummary[] }) {
         <td className="px-4 py-4"><Link href={"/admin/orders/" + order.id} className="font-semibold underline underline-offset-4">{order.order_number}</Link></td>
         <td className="px-4 py-4">{order.customer_name}</td>
         <td className="px-4 py-4 text-muted">{date(order.created_at)}</td>
-        <td className="px-4 py-4"><Badge status={order.order_status} /></td>
+        <td className="px-4 py-4"><Badge status={order.order_status} /><p className="mt-1 text-xs text-muted">Payment: {order.payment_status}</p></td>
         <td className="whitespace-nowrap px-4 py-4 font-medium">{money(order.total_amount, order.currency)}</td>
       </tr>)}</tbody>
     </table>
@@ -87,7 +88,8 @@ export function AdminOrderDetail({ result }: { result: OrderResult }) {
   const addressLines = ["address_line_1", "address_line_2", "city", "state", "postal_code", "country"]
     .map(key => address[key]).filter((v): v is string => typeof v === "string" && Boolean(v.trim()));
   return <>{back}<Heading title={order.order_number} description={date(order.created_at)} />
-    <div className="mt-4"><Badge status={order.order_status} /></div>
+    <div className="mt-4"><Badge status={order.order_status} /><p className="mt-2 text-sm text-muted">Payment: {order.payment_status}</p></div>
+    <OrderProgress status={order.order_status} />
     <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(220px,1fr)]">
       <section className="border border-beige bg-ivory-light p-6">
         <h2 className="font-display text-xl font-bold uppercase">Order items</h2>

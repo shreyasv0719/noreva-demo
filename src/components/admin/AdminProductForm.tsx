@@ -1,0 +1,206 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import Image from "next/image";
+import { ArrowDown, ArrowUp, ImageIcon, Plus, X } from "lucide-react";
+import type { AdminCatalogProduct, AdminCategory } from "@/lib/admin-catalog";
+import { makeProductForm, parseSizes, productSlug, validateProductForm, type FormErrors, type ProductForm } from "@/lib/admin-product-form";
+import { isProductImageSource } from "@/lib/product-display";
+import { formatPrice } from "@/lib/products";
+
+const input = "min-h-11 w-full border border-beige bg-ivory-light px-3 py-2 text-sm text-charcoal";
+const secondary = "inline-flex min-h-10 items-center justify-center gap-2 border border-charcoal/30 px-4 py-2 text-xs font-semibold uppercase tracking-wider hover:border-charcoal disabled:opacity-40";
+const primary = "inline-flex min-h-10 items-center justify-center bg-charcoal px-5 py-2 text-xs font-semibold uppercase tracking-wider text-ivory";
+const panel = "border border-beige bg-ivory-light p-5 sm:p-7";
+
+function ImagePreview({ url, index }: { url: string; index: number }) {
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  return <div className="relative flex h-24 w-20 shrink-0 items-center justify-center overflow-hidden bg-stone">
+    {isProductImageSource(url) && state !== "error" ? <>
+      <Image src={url} alt={`Product image ${index + 1} preview`} fill unoptimized sizes="80px"
+        className="object-cover" onLoad={() => setState("ready")} onError={() => setState("error")} />
+      {state === "loading" && <span role="status" className="relative text-[10px] text-muted">Loading…</span>}
+    </> : <span className="flex flex-col items-center gap-1 text-center text-[10px] text-muted">
+      <ImageIcon className="h-4 w-4" aria-hidden="true" />{state === "error" ? "Image unavailable" : "No preview"}
+    </span>}
+  </div>;
+}
+
+function FieldError({ error, id }: { error?: string; id: string }) {
+  return error ? <p id={id} role="alert" className="mt-1 text-xs text-terracotta">{error}</p> : null;
+}
+
+export function AdminProductForm({ product, categories, otherSlugs, onCancel }: {
+  product?: AdminCatalogProduct;
+  categories: AdminCategory[];
+  otherSlugs: string[];
+  onCancel: () => void;
+}) {
+  const [form, setForm] = useState(() => makeProductForm(product));
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [slugEdited, setSlugEdited] = useState(Boolean(product));
+  const [review, setReview] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [previewedUrls, setPreviewedUrls] = useState(() => new Set(product?.images ?? []));
+
+  function update<K extends keyof ProductForm>(key: K, value: ProductForm[K]) {
+    setForm(previous => ({ ...previous, [key]: value }));
+    setErrors(previous => ({ ...previous, [key]: undefined }));
+  }
+
+  function textField(key: "name" | "slug" | "subtitle" | "description" | "price" | "originalPrice" | "sizes" | "fabric" | "fit" | "stock", label: string, options?: { multiline?: boolean; hint?: string; numeric?: boolean }) {
+    const props = {
+      id: `product-${key}`, value: form[key], className: input,
+      "aria-invalid": Boolean(errors[key]),
+      "aria-describedby": errors[key] ? `error-${key}` : options?.hint ? `hint-${key}` : undefined,
+      onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const value = event.target.value;
+        update(key, value);
+        if (key === "name" && !slugEdited) update("slug", productSlug(value));
+        if (key === "slug") setSlugEdited(true);
+      },
+    };
+    return <div key={key}>
+      <label htmlFor={props.id} className="mb-1.5 block text-xs font-semibold">{label}</label>
+      {options?.multiline ? <textarea {...props} rows={4} /> : <input {...props} inputMode={options?.numeric ? "decimal" : undefined} />}
+      {options?.hint && <p id={`hint-${key}`} className="mt-1 text-xs text-muted">{options.hint}</p>}
+      <FieldError id={`error-${key}`} error={errors[key]} />
+    </div>;
+  }
+
+  function moveImage(index: number, delta: number) {
+    const images = [...form.images];
+    [images[index], images[index + delta]] = [images[index + delta], images[index]];
+    update("images", images);
+  }
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = validateProductForm(form, categories.map(c => c.id), otherSlugs);
+    setErrors(next);
+    if (Object.keys(next).length) {
+      const first = Object.keys(next)[0];
+      event.currentTarget.querySelector<HTMLElement>(`#product-${first}`)?.focus();
+      return;
+    }
+    startTransition(() => setReview(true));
+  }
+
+  const categoryName = categories.find(c => c.id === form.categoryId)?.name ?? "Uncategorized";
+  if (review) return <section className="space-y-5">
+    <div role="status" className="border border-beige bg-stone p-4 text-sm">
+      Preview ready. No changes have been saved.
+    </div>
+    <div className={panel}>
+      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">Product preview</p>
+      <h2 className="mt-2 font-display text-3xl font-bold">{form.name}</h2>
+      <p className="mt-1 text-sm text-muted">{form.subtitle}</p>
+      <p className="mt-4 whitespace-pre-wrap text-sm">{form.description}</p>
+      <div className="mt-5 flex flex-wrap gap-3">
+        {form.images.filter(v => v.trim()).map((url, i) => <ImagePreview key={`${i}-${url}`} url={url.trim()} index={i} />)}
+      </div>
+      <dl className="mt-6 grid gap-4 text-sm sm:grid-cols-2">
+        {[
+          ["Slug", form.slug], ["Category", categoryName], ["Price", formatPrice(Number(form.price))],
+          ["Original price", form.originalPrice ? formatPrice(Number(form.originalPrice)) : "None"],
+          ["Sizes", parseSizes(form.sizes).join(", ")], ["Colours", form.colors.map(c => `${c.name} (${c.hex})`).join(", ")],
+          ["Fabric", form.fabric || "Not specified"], ["Fit", form.fit || "Not specified"],
+          ["Stock", form.stock], ["Labels", [form.active && "Active", form.featured && "Featured", form.isNew && "New arrival", form.isBestseller && "Bestseller"].filter(Boolean).join(", ") || "None"],
+        ].map(([label, value]) => <div key={label} className="border-t border-beige pt-2">
+          <dt className="text-xs text-muted">{label}</dt><dd className="mt-1 break-words">{value}</dd>
+        </div>)}
+      </dl>
+    </div>
+    <div className="flex flex-wrap gap-3">
+      <button type="button" className={primary} onClick={() => setReview(false)}>Back to form</button>
+      <button type="button" className={secondary} onClick={onCancel}>Close preview</button>
+    </div>
+  </section>;
+
+  return <form onSubmit={submit} noValidate className="space-y-5">
+    {Object.values(errors).some(Boolean) && <p role="alert" className="border border-terracotta bg-ivory-light p-4 text-sm text-terracotta">
+      Please review the highlighted fields.
+    </p>}
+    <section className={panel}>
+      <h2 className="mb-5 font-display text-xl font-bold uppercase">Product details</h2>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {textField("name", "Name")}
+        {textField("slug", "Slug", { hint: "Lowercase letters, numbers and hyphens." })}
+        {textField("subtitle", "Subtitle")}
+        <div>
+          <label htmlFor="product-categoryId" className="mb-1.5 block text-xs font-semibold">Category</label>
+          <select id="product-categoryId" className={input} value={form.categoryId} aria-invalid={Boolean(errors.categoryId)}
+            aria-describedby={errors.categoryId ? "error-categoryId" : undefined} onChange={e => update("categoryId", e.target.value)}>
+            <option value="">Select category</option>
+            {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <FieldError id="error-categoryId" error={errors.categoryId} />
+        </div>
+        <div className="sm:col-span-2">{textField("description", "Description", { multiline: true })}</div>
+        {textField("fabric", "Fabric")}
+        {textField("fit", "Fit")}
+      </div>
+    </section>
+    <section className={panel}>
+      <h2 className="mb-5 font-display text-xl font-bold uppercase">Pricing & inventory</h2>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {textField("price", "Price (INR)", { numeric: true })}
+        {textField("originalPrice", "Original price (INR, optional)", { numeric: true })}
+        {textField("stock", "Stock quantity", { numeric: true })}
+        {textField("sizes", "Sizes", { hint: "Separate sizes with commas." })}
+      </div>
+      <fieldset id="product-colors" tabIndex={-1} className="mt-5">
+        <legend className="mb-2 text-xs font-semibold">Colours</legend>
+        <div className="space-y-2">{form.colors.map((color, index) => <div key={index} className="flex flex-wrap gap-2">
+          <input aria-label={`Colour ${index + 1} name`} className={input + " flex-1"} placeholder="Colour name" value={color.name}
+            onChange={e => update("colors", form.colors.map((c, i) => i === index ? { ...c, name: e.target.value } : c))} />
+          <input aria-label={`Colour ${index + 1} hex`} className={input + " max-w-28"} placeholder="#000000" value={color.hex}
+            onChange={e => update("colors", form.colors.map((c, i) => i === index ? { ...c, hex: e.target.value } : c))} />
+          <button type="button" className={secondary} aria-label={`Remove colour ${index + 1}`}
+            onClick={() => update("colors", form.colors.filter((_, i) => i !== index))}><X className="h-4 w-4" /></button>
+        </div>)}</div>
+        <FieldError id="error-colors" error={errors.colors} />
+        <button type="button" className={secondary + " mt-3"} onClick={() => update("colors", [...form.colors, { name: "", hex: "" }])}>
+          <Plus className="h-4 w-4" /> Add colour
+        </button>
+      </fieldset>
+    </section>
+    <section className={panel}>
+      <h2 className="font-display text-xl font-bold uppercase">Images</h2>
+      <p className="mb-4 mt-1 text-xs text-muted">Enter image URLs or local paths and leave the field to preview. The first image is the cover.</p>
+      <div id="product-images" tabIndex={-1} className="space-y-3">{form.images.map((url, index) =>
+        <div key={index} className="flex flex-wrap items-center gap-3 border-t border-beige pt-3">
+          <ImagePreview key={url.trim()} url={previewedUrls.has(url.trim()) ? url.trim() : ""} index={index} />
+          <div className="min-w-0 flex-1">
+            <label htmlFor={`image-${index}`} className="mb-1 block text-xs font-semibold">Image {index + 1}{index === 0 ? " · Cover" : ""}</label>
+            <input id={`image-${index}`} className={input} value={url} placeholder="/images/… or https://…"
+              onChange={e => update("images", form.images.map((v, i) => i === index ? e.target.value : v))}
+              onBlur={e => {
+                const source = e.target.value.trim();
+                if (isProductImageSource(source)) setPreviewedUrls(previous => new Set(previous).add(source));
+              }} />
+          </div>
+          <div className="flex gap-1">
+            <button type="button" className={secondary} aria-label={`Move image ${index + 1} up`} disabled={index === 0} onClick={() => moveImage(index, -1)}><ArrowUp className="h-4 w-4" /></button>
+            <button type="button" className={secondary} aria-label={`Move image ${index + 1} down`} disabled={index === form.images.length - 1} onClick={() => moveImage(index, 1)}><ArrowDown className="h-4 w-4" /></button>
+            <button type="button" className={secondary} aria-label={`Remove image ${index + 1}`} onClick={() => update("images", form.images.filter((_, i) => i !== index))}><X className="h-4 w-4" /></button>
+          </div>
+        </div>)}</div>
+      <FieldError id="error-images" error={errors.images} />
+      <button type="button" className={secondary + " mt-4"} onClick={() => update("images", [...form.images, ""])}><Plus className="h-4 w-4" /> Add image</button>
+    </section>
+    <fieldset className={panel}>
+      <legend className="font-display text-xl font-bold uppercase">Catalogue visibility</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {([["active", "Active"], ["featured", "Featured"], ["isNew", "New arrival"], ["isBestseller", "Bestseller"]] as const).map(([key, label]) =>
+          <label key={key} className="flex items-center gap-3 text-sm"><input type="checkbox" checked={form[key]}
+            onChange={e => update(key, e.target.checked)} />{label}</label>)}
+      </div>
+    </fieldset>
+    <div className="flex flex-wrap gap-3">
+      <button type="submit" disabled={pending} className={primary}>{pending ? "Preparing preview…" : "Review preview"}</button>
+      <button type="button" className={secondary} onClick={onCancel}>Cancel</button>
+    </div>
+    <p className="text-xs text-muted">Preview only. Changes stay in this form and are discarded when you close it.</p>
+  </form>;
+}

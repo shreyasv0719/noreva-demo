@@ -1,33 +1,37 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useTransition } from "react";
 import { ArrowUpRight, Check, Mail, MessageCircle } from "lucide-react";
 import { SITE_CONFIG, buildWhatsAppUrl } from "@/lib/config";
+import { contactEnquirySchema, contactTopics, type ContactEnquiry } from "@/lib/communications";
+import { submitContactEnquiry } from "@/app/contact/actions";
 
 export function ContactClient() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [subject, setSubject] = useState("Product Enquiry");
+  const [subject, setSubject] = useState<ContactEnquiry["subject"]>("Product Enquiry");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [pending, startTransition] = useTransition();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      setError("Please enter your name.");
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError("Please enter a valid email address.");
-      return;
-    }
-    if (message.trim().length < 10) {
-      setError("Please share a short message (at least 10 characters).");
+    const parsed = contactEnquirySchema.safeParse({ name, email, subject, message });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Please check your enquiry.");
       return;
     }
     setError("");
-    setSubmitted(true);
+    startTransition(async () => {
+      try {
+        const result = await submitContactEnquiry(parsed.data);
+        if (result.sent) setSubmitted(true);
+        else setError(result.message);
+      } catch {
+        setError("The enquiry service is currently unavailable. Please try again later.");
+      }
+    });
   };
 
   return (
@@ -41,7 +45,7 @@ export function ContactClient() {
         </h1>
         <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted">
           Questions about sizing, styling, or a piece from Season 04? Reach out
-          via our demo enquiry form or start a conversation on WhatsApp.
+          via our enquiry form or start a conversation on WhatsApp.
         </p>
       </div>
 
@@ -97,12 +101,10 @@ export function ContactClient() {
                 <Check className="h-5 w-5" />
               </div>
               <h2 className="mt-5 font-display text-2xl font-bold uppercase">
-                Demo Enquiry Validated
+                Enquiry sent
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-muted">
-                Thank you, {name}. Your message passed client-side validation.
-                Because NOREVA is a frontend demonstration with no backend mail
-                server, no data was sent or stored.
+                Thank you, {name}. Your message has been sent to the NOREVA team.
               </p>
               <button
                 type="button"
@@ -114,7 +116,7 @@ export function ContactClient() {
                 }}
                 className="mt-6 border border-charcoal px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.2em] transition-colors hover:bg-charcoal hover:text-ivory"
               >
-                Send Another Demo Message
+                Send another enquiry
               </button>
             </div>
           ) : (
@@ -168,13 +170,10 @@ export function ContactClient() {
                 <select
                   id="contact-subject"
                   value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
+                  onChange={(e) => setSubject(e.target.value as ContactEnquiry["subject"])}
                   className="mt-2 w-full border border-beige bg-ivory px-4 py-3 text-sm focus:border-charcoal focus:outline-none"
                 >
-                  <option>Product Enquiry</option>
-                  <option>Sizing & Fit Guidance</option>
-                  <option>Press & Editorial</option>
-                  <option>General Feedback</option>
+                  {contactTopics.map(topic => <option key={topic}>{topic}</option>)}
                 </select>
               </div>
 
@@ -204,12 +203,13 @@ export function ContactClient() {
               <div className="flex flex-col items-start justify-between gap-4 pt-2 sm:flex-row sm:items-center">
                 <button
                   type="submit"
+                  disabled={pending}
                   className="bg-charcoal px-8 py-3.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-ivory transition-opacity hover:opacity-85"
                 >
-                  Validate Demo Enquiry
+                  {pending ? "Sending…" : "Send enquiry"}
                 </button>
                 <span className="text-[10px] uppercase tracking-[0.14em] text-muted">
-                  Frontend demo only — no backend submission
+                  Your details will be sent to the NOREVA team.
                 </span>
               </div>
             </form>

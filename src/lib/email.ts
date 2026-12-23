@@ -1,5 +1,6 @@
 import "server-only";
 import { isEmailConfigured } from "./supabase/env";
+import { contactEmailText, fulfilmentEmail, type ContactEnquiry } from "./communications";
 
 export interface EmailResult {
   sent: boolean;
@@ -9,7 +10,8 @@ export interface EmailResult {
 async function sendEmail(params: {
   to: string;
   subject: string;
-  html: string;
+  html?: string;
+  text?: string;
 }): Promise<EmailResult> {
   if (!isEmailConfigured()) {
     return {
@@ -31,6 +33,7 @@ async function sendEmail(params: {
         to: params.to,
         subject: params.subject,
         html: params.html,
+        text: params.text,
       }),
     });
 
@@ -110,3 +113,22 @@ export async function sendAdminNewOrderEmail(params: {
   });
 }
 
+
+/** Deliver an enquiry to the configured studio inbox. */
+export async function sendContactEnquiry(enquiry: ContactEnquiry): Promise<EmailResult> {
+  const to = process.env.CONTACT_EMAIL || process.env.ADMIN_NOTIFICATION_EMAIL;
+  if (!to) return { sent: false, reason: "Contact inbox is not configured." };
+  return sendEmail({ to, subject: "NOREVA contact enquiry", text: contactEmailText(enquiry) });
+}
+
+/** Prepare a fulfilment notification for callers with a recorded order status. */
+export async function sendFulfilmentEmail(params: {
+  to: string;
+  customerName: string;
+  orderNumber: string;
+  status: "shipped" | "delivered";
+  carrier?: string;
+  tracking?: string;
+}): Promise<EmailResult> {
+  return sendEmail({ to: params.to, ...fulfilmentEmail(params) });
+}
