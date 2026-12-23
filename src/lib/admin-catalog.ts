@@ -22,6 +22,10 @@ export type AdminCatalogProduct = {
   colors: ProductColor[];
   fabric: string;
   fit: string;
+  details: string[];
+  popularity: number;
+  createdAt: string;
+  updatedAt: string;
   stock: number;
   active: boolean;
   featured: boolean;
@@ -47,6 +51,10 @@ type ProductRow = {
   available_colours: unknown;
   fabric: string | null;
   fit: string | null;
+  details: unknown;
+  popularity: number;
+  created_at: string;
+  updated_at: string;
   stock_quantity: number;
   is_active: boolean;
   is_featured: boolean;
@@ -79,7 +87,7 @@ export async function fetchAdminCatalog(): Promise<AdminCatalogResult> {
     const batchSize = 500;
     for (let start = 0; ; start += batchSize) {
       const { data, error } = await supabase.from("products")
-        .select("id, name, slug, subtitle, description, price, original_price, category_id, images, available_sizes, available_colours, fabric, fit, stock_quantity, is_active, is_featured, is_new, is_bestseller, categories(name, slug)")
+        .select("id, name, slug, subtitle, description, price, original_price, category_id, images, available_sizes, available_colours, fabric, fit, details, popularity, created_at, updated_at, stock_quantity, is_active, is_featured, is_new, is_bestseller, categories(name, slug)")
         .order("name", { ascending: true }).order("id", { ascending: true })
         .range(start, start + batchSize - 1);
       if (error || !data) return { status: "unavailable" };
@@ -95,6 +103,8 @@ export async function fetchAdminCatalog(): Promise<AdminCatalogResult> {
           categorySlug: row.categories?.slug ?? "uncategorized", image: images.find(isProductImageSource) ?? null,
           images, sizes: strings(row.available_sizes), colors: colors(row.available_colours),
           fabric: row.fabric ?? "", fit: row.fit ?? "", stock: row.stock_quantity,
+          details: strings(row.details), popularity: row.popularity,
+          createdAt: row.created_at, updatedAt: row.updated_at,
           active: row.is_active, featured: row.is_featured, isNew: row.is_new,
           isBestseller: row.is_bestseller,
         });

@@ -1,6 +1,6 @@
 import "server-only";
 import { isEmailConfigured } from "./supabase/env";
-import { contactEmailText, fulfilmentEmail, type ContactEnquiry } from "./communications";
+import { contactEmailText, fulfilmentEmail, orderConfirmationEmail, orderStatusEmail, type ContactEnquiry } from "./communications";
 
 export interface EmailResult {
   sent: boolean;
@@ -57,17 +57,7 @@ export async function sendOrderConfirmationEmail(params: {
   totalAmount: number;
   currency: string;
 }): Promise<EmailResult> {
-  return sendEmail({
-    to: params.to,
-    subject: `NOREVA — Order ${params.orderNumber} Confirmed`,
-    html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;color:#141413;">
-      <h1 style="letter-spacing:0.2em;font-size:20px;">NOREVA</h1>
-      <p>Hello ${params.customerName},</p>
-      <p>Your order <strong>${params.orderNumber}</strong> has been confirmed.</p>
-      <p>Total: <strong>${params.currency} ${params.totalAmount.toFixed(2)}</strong></p>
-      <p style="color:#6b655d;font-size:12px;">Thank you for choosing NOREVA.</p>
-    </div>`,
-  });
+  return sendEmail({ to: params.to, ...orderConfirmationEmail(params) });
 }
 
 export async function sendOrderStatusUpdateEmail(params: {
@@ -76,15 +66,7 @@ export async function sendOrderStatusUpdateEmail(params: {
   orderNumber: string;
   status: string;
 }): Promise<EmailResult> {
-  return sendEmail({
-    to: params.to,
-    subject: `NOREVA — Order ${params.orderNumber} Update: ${params.status}`,
-    html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;color:#141413;">
-      <h1 style="letter-spacing:0.2em;font-size:20px;">NOREVA</h1>
-      <p>Hello ${params.customerName},</p>
-      <p>Your order <strong>${params.orderNumber}</strong> status is now: <strong>${params.status.replaceAll("_", " ")}</strong>.</p>
-    </div>`,
-  });
+  return sendEmail({ to: params.to, ...orderStatusEmail(params) });
 }
 
 export async function sendAdminNewOrderEmail(params: {

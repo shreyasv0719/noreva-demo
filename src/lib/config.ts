@@ -11,7 +11,7 @@ export const SITE_CONFIG = {
   tagline: "Beyond the Ordinary.",
   description:
     "Contemporary expression. Distinctive identity. A different perspective on everyday fashion and contemporary streetwear.",
-  url: process.env.NEXT_PUBLIC_SITE_URL || "https://noreva-demo.vercel.app",
+  url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, ""),
   whatsappNumber: whatsappDigits || "15550199999",
   whatsappDisplay: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER
     ? `+${whatsappDigits}`

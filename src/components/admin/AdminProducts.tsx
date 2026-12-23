@@ -7,6 +7,7 @@ import { Package, Search } from "lucide-react";
 import type { AdminCatalogProduct, AdminCatalogResult } from "@/lib/admin-catalog";
 import { formatPrice } from "@/lib/products";
 import { AdminProductForm } from "./AdminProductForm";
+import { ArchiveProductPreview } from "./ArchiveProductPreview";
 
 const field = "min-h-11 w-full border border-beige bg-ivory-light px-3 text-sm text-charcoal focus:border-charcoal focus:outline-none";
 
@@ -15,6 +16,7 @@ export function AdminProducts({ catalog }: { catalog: AdminCatalogResult }) {
   const [category, setCategory] = useState("all");
   const [stock, setStock] = useState("all");
   const [editor, setEditor] = useState<{ product?: AdminCatalogProduct } | null>(null);
+  const [archive, setArchive] = useState<AdminCatalogProduct | null>(null);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const products = catalog.status === "ready" ? catalog.products : [];
@@ -34,8 +36,7 @@ export function AdminProducts({ catalog }: { catalog: AdminCatalogResult }) {
   if (editor && catalog.status === "ready" && catalog.categories) {
     return <>
       <header className="mb-6 border-b border-beige pb-7">
-        <button type="button" onClick={() => setEditor(null)} className="text-xs font-semibold underline underline-offset-4">Back to products</button>
-        <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.23em] text-muted">Studio / Product preview</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.23em] text-muted">Studio / Product preview</p>
         <h1 className="mt-2 font-display text-3xl font-bold uppercase tracking-[-0.03em] sm:text-5xl">{editor.product ? "Edit product" : "Add product"}</h1>
         <p className="mt-3 text-sm text-muted">Preview only. Nothing will be saved to the catalogue.</p>
       </header>
@@ -53,7 +54,7 @@ export function AdminProducts({ catalog }: { catalog: AdminCatalogResult }) {
           <h1 className="mt-2 font-display text-3xl font-bold uppercase tracking-[-0.03em] sm:text-5xl">Products</h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">Browse the connected catalogue and preview product changes locally.</p>
         </div>
-        {catalog.status === "ready" && <button type="button" disabled={!catalog.categories?.length}
+        {catalog.status === "ready" && <button type="button" disabled={catalog.categories === null}
           onClick={() => setEditor({})} className="bg-charcoal px-5 py-3 text-xs font-semibold uppercase tracking-wider text-ivory disabled:opacity-40">Add product preview</button>}
       </header>
       {catalog.status === "unavailable" ? (
@@ -67,9 +68,12 @@ export function AdminProducts({ catalog }: { catalog: AdminCatalogResult }) {
         </section>
       ) : (
         <>
-          {!catalog.categories?.length && <p role="status" className="mt-5 border border-beige bg-stone p-4 text-sm text-muted">
-            Product previews require available categories. Refresh to try again.
-          </p>}
+          {archive && <ArchiveProductPreview key={archive.id} name={archive.name} onClose={() => setArchive(null)} />}
+          {catalog.categories === null && <div role="status" className="mt-5 border border-beige bg-stone p-4 text-sm text-muted">
+            Categories could not be loaded. Product previews are temporarily unavailable.
+            <button type="button" disabled={pending} onClick={() => startTransition(() => router.refresh())}
+              className="ml-2 font-semibold underline">{pending ? "Loading…" : "Retry"}</button>
+          </div>}
           <div className="my-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_1fr_1fr]">
             <label className="relative block">
               <span className="sr-only">Search products</span>
@@ -120,9 +124,11 @@ export function AdminProducts({ catalog }: { catalog: AdminCatalogResult }) {
                       <td className="whitespace-nowrap px-4 py-3 font-medium">{formatPrice(product.price)}</td>
                       <td className="px-4 py-3">{product.stock > 0 ? <><span>{product.stock}</span> <span className="text-xs text-muted">units</span></> : <span className="text-xs text-terracotta">Out of stock</span>}</td>
                       <td className="px-4 py-3"><span className="bg-stone px-2 py-1 text-[10px] font-semibold uppercase tracking-wider">{product.active ? "Active" : "Inactive"}</span></td>
-                      <td className="px-4 py-3"><button type="button" disabled={!catalog.categories?.length}
+                      <td className="px-4 py-3"><div className="flex flex-wrap gap-3"><button type="button" disabled={catalog.categories === null}
                         aria-label={"Preview editing " + product.name}
-                        onClick={() => setEditor({ product })} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-40">Edit preview</button></td>
+                        onClick={() => setEditor({ product })} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-40">Edit preview</button>
+                        <button type="button" aria-label={"Preview archiving " + product.name}
+                          onClick={() => setArchive(product)} className="text-xs font-semibold underline underline-offset-4">Archive preview</button></div></td>
                     </tr>
                   ))}
                 </tbody>

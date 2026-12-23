@@ -17,6 +17,7 @@ import { Product, formatPrice } from "@/lib/products";
 import { buildProductWhatsAppUrl } from "@/lib/config";
 import { useStore } from "@/context/StoreContext";
 import { ProductCard } from "./ProductCard";
+import { productStockState } from "@/lib/product-stock";
 
 export function ProductDetailClient({
   product,
@@ -37,9 +38,15 @@ export function ProductDetailClient({
   const activeColor = product.colors[selectedColorIdx] ?? product.colors[0];
   const saved = isHydrated && isWishlisted(product.slug, product.id);
   const inBag = cart.filter((item) => item.slug === product.slug).reduce((sum, item) => sum + item.quantity, 0);
-  const remaining = product.stockQuantity === undefined ? undefined : Math.max(0, product.stockQuantity - inBag);
+  const stock = productStockState(product.stockQuantity);
+  const remaining = productStockState(product.stockQuantity, inBag).remaining ?? undefined;
+  const invalidStock = product.stockQuantity !== undefined && stock.status === "unknown";
 
   const handleAddToCart = () => {
+    if (invalidStock) {
+      setSizeError("Stock could not be verified.");
+      return;
+    }
     if (remaining !== undefined && (remaining === 0 || quantity > remaining)) {
       setSizeError("The requested quantity is unavailable.");
       return;
@@ -248,9 +255,11 @@ export function ProductDetailClient({
 
             {remaining !== undefined && (
               <p className="mt-4 text-xs text-muted">
-                {product.stockQuantity === 0 ? "Out of stock." : remaining === 0 ? "No additional stock available." : `${remaining} available`}
+                {stock.status === "out" ? "Out of stock." : remaining === 0 ? "No additional stock available." :
+                  `${remaining} available${stock.status === "low" ? " · Low stock" : ""}`}
               </p>
             )}
+            {invalidStock && <p role="status" className="mt-4 text-xs text-muted">Stock could not be verified.</p>}
             {/* Quantity + Actions */}
             <div className="mt-8 flex flex-col gap-3">
               <div className="flex gap-3">
@@ -258,6 +267,7 @@ export function ProductDetailClient({
                 <div className="flex items-center border border-beige bg-ivory-light">
                   <button
                     type="button"
+                    disabled={quantity <= 1}
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                     aria-label="Decrease quantity"
                     className="px-3.5 py-3.5 text-charcoal/70 hover:text-charcoal"
@@ -281,7 +291,7 @@ export function ProductDetailClient({
                 {/* Add to Bag */}
                 <button
                   type="button"
-                  disabled={remaining === 0}
+                  disabled={invalidStock || remaining === 0 || (remaining !== undefined && quantity > remaining)}
                   onClick={handleAddToCart}
                   className="flex flex-1 items-center justify-center gap-2 bg-charcoal px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-ivory transition-opacity hover:opacity-90"
                 >
@@ -291,7 +301,7 @@ export function ProductDetailClient({
                     </>
                   ) : (
                     <>
-                      <ShoppingBag className="h-4 w-4" /> {remaining === 0 ? "Unavailable" : "Add to Bag"}
+                      <ShoppingBag className="h-4 w-4" /> {invalidStock || remaining === 0 ? "Unavailable" : "Add to Bag"}
                     </>
                   )}
                 </button>

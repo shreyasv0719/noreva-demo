@@ -6,6 +6,7 @@ import { ProductImage } from "./ProductImage";
 import { Heart, Plus } from "lucide-react";
 import { Product, formatPrice } from "@/lib/products";
 import { useStore } from "@/context/StoreContext";
+import { productStockState } from "@/lib/product-stock";
 
 export function ProductCard({
   product,
@@ -22,7 +23,9 @@ export function ProductCard({
   const saved = isHydrated && isWishlisted(product.slug, product.id);
   const secondaryImage = product.images[1] ?? product.images[0];
   const inBag = cart.filter((item) => item.slug === product.slug).reduce((sum, item) => sum + item.quantity, 0);
-  const quickAddUnavailable = (product.stockQuantity !== undefined && inBag >= product.stockQuantity) ||
+  const stock = productStockState(product.stockQuantity);
+  const remaining = productStockState(product.stockQuantity, inBag).remaining;
+  const quickAddUnavailable = remaining === 0 || (product.stockQuantity !== undefined && stock.status === "unknown") ||
     !product.sizes.some((size) => !(product.outOfStockSizes ?? []).includes(size));
 
   const handleQuickAdd = (e: React.MouseEvent) => {
@@ -157,6 +160,8 @@ export function ProductCard({
         </div>
 
         <p className="text-xs text-muted">{product.subtitle}</p>
+        {stock.status === "out" && <p className="text-xs font-semibold text-terracotta">Out of stock</p>}
+        {stock.status === "low" && <p className="text-xs font-semibold text-muted">Low stock · {stock.remaining} left</p>}
 
         {/* Color Swatches */}
         {product.colors.length > 0 && (

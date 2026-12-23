@@ -24,6 +24,42 @@ export function contactEmailText(enquiry: ContactEnquiry): string {
   ].join("\n");
 }
 
+export function orderConfirmationEmail(params: {
+  customerName: string; orderNumber: string; totalAmount: number; currency: string;
+}): { subject: string; text: string } {
+  let total: string;
+  try {
+    total = new Intl.NumberFormat("en-IN", { style: "currency", currency: params.currency, maximumFractionDigits: 2 }).format(params.totalAmount);
+  } catch {
+    total = params.currency + " " + params.totalAmount.toFixed(2);
+  }
+  return {
+    subject: `NOREVA — Order ${params.orderNumber} confirmed`,
+    text: [
+      `Hello ${params.customerName},`, "",
+      `Your NOREVA order ${params.orderNumber} is confirmed.`,
+      `Order total: ${total}`, "", "Thank you for choosing NOREVA.",
+    ].join("\n"),
+  };
+}
+
+export function orderStatusEmail(params: {
+  customerName: string; orderNumber: string; status: string;
+}): { subject: string; text: string } {
+  if (params.status === "shipped" || params.status === "delivered") {
+    return fulfilmentEmail({ ...params, status: params.status });
+  }
+  const status = params.status.replaceAll("_", " ");
+  return {
+    subject: `NOREVA — Order ${params.orderNumber} update`,
+    text: [
+      `Hello ${params.customerName},`, "",
+      `The current status of your NOREVA order ${params.orderNumber} is ${status}.`,
+      "", "Thank you for choosing NOREVA.",
+    ].join("\n"),
+  };
+}
+
 export function fulfilmentEmail(params: {
   customerName: string;
   orderNumber: string;

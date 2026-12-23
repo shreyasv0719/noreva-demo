@@ -9,6 +9,7 @@ import { useStore } from "@/context/StoreContext";
 import { formatPrice, type Product } from "@/lib/products";
 import { availabilityMessages, evaluateCartAvailability, getBagTotals } from "@/lib/storefront-state";
 import { CatalogAvailabilityNotice } from "./CatalogAvailabilityNotice";
+import { CheckoutAddressPreview } from "./CheckoutAddressPreview";
 
 const contactFields = [
   { label: "Full name", placeholder: "Your full name", message: "Please enter your full name." },
@@ -99,6 +100,7 @@ export function CheckoutPreview({ products, source }: { products: Product[]; sou
           <h2 className="mt-2 font-display text-2xl font-bold uppercase">Shipping address</h2>
           <p className="mt-2 text-xs text-muted">Illustrative fields · entry disabled</p>
           <PreviewFields fields={addressFields} prefix="address" showErrors={showErrors} />
+          <CheckoutAddressPreview />
         </section>
         <section className={panel}>
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">03 / Delivery &amp; payment</p>

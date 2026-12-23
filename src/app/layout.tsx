@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     description: SITE_CONFIG.description,
     url: SITE_CONFIG.url,
     siteName: SITE_CONFIG.name,
-    locale: "en_US",
+    locale: "en_IN",
     type: "website",
     images: [
       {
@@ -64,7 +64,7 @@ export default async function RootLayout({
     "@type": "Organization",
     name: SITE_CONFIG.name,
     url: SITE_CONFIG.url,
-    logo: `${SITE_CONFIG.url}/images/hero-campaign.jpg`,
+    image: `${SITE_CONFIG.url}/images/hero-campaign.jpg`,
     description: SITE_CONFIG.description,
   };
 

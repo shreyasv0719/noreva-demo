@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { OrderProgress } from "@/components/OrderProgress";
+import { filterOrderSummaries } from "@/lib/order-search";
+import { OrderStatusPreview } from "./OrderStatusPreview";
 import type { OrderSummary, OrderResult, OrdersResult, OrderStatus } from "@/lib/admin-orders";
 
 const labels: Record<OrderStatus, string> = {
@@ -64,7 +66,8 @@ function OrderTable({ orders }: { orders: OrderSummary[] }) {
 
 export function AdminOrders({ result }: { result: OrdersResult }) {
   const [filter, setFilter] = useState<typeof filters[number]>("all");
-  const orders = result.status === "ready" ? result.orders.filter(o => filter === "all" || o.order_status === filter) : [];
+  const [query, setQuery] = useState("");
+  const orders = result.status === "ready" ? filterOrderSummaries(result.orders, filter, query) : [];
   return <>
     <Heading title="Orders" description="Browse orders by fulfilment status." />
     {result.status !== "ready" ? <Notice status={result.status} /> : <>
@@ -72,7 +75,15 @@ export function AdminOrders({ result }: { result: OrdersResult }) {
         {filters.map(s => <button type="button" key={s} aria-pressed={filter === s} onClick={() => setFilter(s)}
           className={button + (filter === s ? " bg-charcoal text-ivory" : "")}>{s === "all" ? "All" : labels[s]}</button>)}
       </div>
-      {orders.length ? <OrderTable orders={orders} /> : <p className="border border-beige bg-ivory-light p-6 text-sm text-muted">No orders match this view.</p>}
+      <label className="mb-4 block text-xs font-semibold">Search order number, customer or status
+        <input type="search" value={query} onChange={event => setQuery(event.target.value)}
+          className="mt-2 min-h-11 w-full max-w-md border border-beige bg-ivory-light px-3 text-sm" />
+      </label>
+      <p aria-live="polite" className="mb-3 text-xs text-muted">{orders.length} matching orders</p>
+      {orders.length ? <OrderTable orders={orders} /> : <div className="border border-beige bg-ivory-light p-6 text-sm text-muted">
+        No orders match this view. {(query || filter !== "all") && <button type="button" className="font-semibold underline"
+          onClick={() => { setQuery(""); setFilter("all"); }}>Clear filters</button>}
+      </div>}
     </>}
   </>;
 }
@@ -90,6 +101,7 @@ export function AdminOrderDetail({ result }: { result: OrderResult }) {
   return <>{back}<Heading title={order.order_number} description={date(order.created_at)} />
     <div className="mt-4"><Badge status={order.order_status} /><p className="mt-2 text-sm text-muted">Payment: {order.payment_status}</p></div>
     <OrderProgress status={order.order_status} />
+    <OrderStatusPreview status={order.order_status} />
     <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(220px,1fr)]">
       <section className="border border-beige bg-ivory-light p-6">
         <h2 className="font-display text-xl font-bold uppercase">Order items</h2>

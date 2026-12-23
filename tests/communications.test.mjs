@@ -41,6 +41,21 @@ test("fulfilment messages use only supplied shipping details", () => {
   assert.doesNotMatch(delivered.text, /Tracking/);
 });
 
+test("order confirmation includes the recorded order and formatted currency", () => {
+  const message = communications.orderConfirmationEmail({
+    customerName: "Taylor", orderNumber: "N-1", totalAmount: 1234.50, currency: "INR",
+  });
+  assert.match(message.subject, /N-1/);
+  assert.match(message.text, /₹1,234.5/);
+});
+
+test("status messages use fulfilment wording for shipped and delivered orders", () => {
+  const base = { customerName: "Taylor", orderNumber: "N-1" };
+  assert.match(communications.orderStatusEmail({ ...base, status: "shipped" }).text, /has shipped/);
+  assert.match(communications.orderStatusEmail({ ...base, status: "delivered" }).text, /has been delivered/);
+  assert.match(communications.orderStatusEmail({ ...base, status: "payment_pending" }).text, /payment pending/);
+});
+
 test("order progress distinguishes current, cancelled and unknown statuses", () => {
   const result = progress.getOrderProgress("shipped");
   assert.equal(result.kind, "progress");

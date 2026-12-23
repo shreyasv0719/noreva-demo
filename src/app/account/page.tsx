@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ClipboardList, Heart, UserRound } from "lucide-react";
+import { ClipboardList, Heart, MapPin, UserRound } from "lucide-react";
 import { getCurrentUserProfile } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { fetchAccountOrders } from "@/lib/account-orders";
 import { AccountOrderHistory } from "@/components/AccountOrderViews";
+import { AccountAddresses } from "@/components/AccountAddresses";
 
 export const metadata: Metadata = { title: "Customer Account", robots: { index: false, follow: false } };
 
@@ -35,6 +36,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <div className="mt-9 grid gap-8 lg:grid-cols-12">
         <nav aria-label="Account sections" className="self-start border border-beige bg-ivory-light p-5 lg:col-span-3">
           <a href="#profile" className="flex items-center gap-3 border-b border-beige py-3 text-sm font-medium"><UserRound className="h-4 w-4" /> Profile</a>
+          <a href="#addresses" className="flex items-center gap-3 border-b border-beige py-3 text-sm font-medium"><MapPin className="h-4 w-4" /> Addresses</a>
           <a href="#orders" className="flex items-center gap-3 border-b border-beige py-3 text-sm font-medium"><ClipboardList className="h-4 w-4" /> Orders</a>
           <Link href="/wishlist" className="flex items-center gap-3 py-3 text-sm font-medium"><Heart className="h-4 w-4" /> Wishlist</Link>
         </nav>
@@ -50,13 +52,19 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               ].map(([label, value]) => (
                 <div key={label} className="border-t border-beige pt-3">
                   <dt className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">{label}</dt>
-                  <dd className="mt-1.5 break-words text-sm text-muted">{value || "Unavailable"}</dd>
+                  <dd className="mt-1.5 break-words text-sm text-muted">{value || (profile ? "Not provided" : "Unavailable")}</dd>
                 </div>
               ))}
             </dl>
           </section>
+          {profile ? <AccountAddresses name={profile.full_name ?? ""} phone={profile.phone ?? ""} /> :
+            <section id="addresses" className="scroll-mt-28 border border-beige bg-ivory-light p-6 sm:p-9">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">02 / Delivery</p>
+              <h2 className="mt-2 font-display text-2xl font-bold uppercase tracking-tight">Saved Addresses</h2>
+              <p className="mt-3 text-sm text-muted">{profileUnavailable ? "Address services are temporarily unavailable." : "Sign in to view saved addresses."}</p>
+            </section>}
           <section id="orders" className="scroll-mt-28 border border-beige bg-ivory-light p-6 sm:p-9">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">02 / Order Archive</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">03 / Order Archive</p>
             <h2 className="mt-2 font-display text-2xl font-bold uppercase tracking-tight">Order History</h2>
             {orders ? <AccountOrderHistory result={orders} /> : <p className="mt-5 text-sm text-muted">
               {profileUnavailable ? "Order history is temporarily unavailable." : "Sign in to view your orders."}

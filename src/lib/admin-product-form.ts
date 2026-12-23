@@ -15,6 +15,8 @@ export type ProductForm = {
   colors: ProductColor[];
   fabric: string;
   fit: string;
+  details: string;
+  popularity: string;
   stock: string;
   active: boolean;
   featured: boolean;
@@ -32,6 +34,7 @@ export function makeProductForm(product?: AdminCatalogProduct): ProductForm {
     categoryId: product?.categoryId ?? "", images: product?.images.length ? [...product.images] : [""],
     sizes: product?.sizes.join(", ") ?? "", colors: product?.colors.length ? product.colors.map(c => ({ ...c })) : [],
     fabric: product?.fabric ?? "", fit: product?.fit ?? "", stock: product ? String(product.stock) : "",
+    details: product?.details?.join("\n") ?? "", popularity: String(product?.popularity ?? 0),
     active: product?.active ?? true, featured: product?.featured ?? false,
     isNew: product?.isNew ?? false, isBestseller: product?.isBestseller ?? false,
   };
@@ -43,6 +46,19 @@ export function productSlug(name: string): string {
 
 export function parseSizes(value: string): string[] {
   return value.split(",").map(s => s.trim()).filter(Boolean);
+}
+
+export function parseDetails(value: string): string[] {
+  return value.split("\n").map(line => line.trim()).filter(Boolean);
+}
+
+export function imageListError(images: string[]): string | undefined {
+  const values = images.map(url => url.trim());
+  const filled = values.filter(Boolean);
+  if (filled.length && filled.length !== values.length) return "Fill or remove empty image rows.";
+  const invalid = filled.findIndex(url => !isProductImageSource(url));
+  if (invalid >= 0) return `Image ${invalid + 1} needs a local path or HTTP(S) URL.`;
+  if (new Set(filled).size !== filled.length) return "Remove duplicate image URLs.";
 }
 
 export function validateProductForm(form: ProductForm, categoryIds: string[], otherSlugs: string[]): FormErrors {
@@ -59,12 +75,18 @@ export function validateProductForm(form: ProductForm, categoryIds: string[], ot
   if (form.originalPrice.trim() && (!money(form.originalPrice) || Number(form.originalPrice) < Number(form.price))) {
     errors.originalPrice = "Enter an original price at least as high as the price, or leave it blank.";
   }
-  if (!categoryIds.includes(form.categoryId)) errors.categoryId = "Select an available category.";
+  if (form.categoryId && !categoryIds.includes(form.categoryId)) errors.categoryId = "Select an available category or Uncategorized.";
   if (!/^\d+$/.test(form.stock.trim()) || Number(form.stock) > 2147483647) {
     errors.stock = "Enter a whole stock quantity of zero or more.";
   }
-  if (form.images.some(url => url.trim() && !isProductImageSource(url.trim()))) {
-    errors.images = "Use a local image path or an HTTP(S) image URL.";
+  const imageError = imageListError(form.images);
+  if (imageError) errors.images = imageError;
+  if (!/^-?\d+$/.test(form.popularity.trim()) || Number(form.popularity) < -2147483648 || Number(form.popularity) > 2147483647) {
+    errors.popularity = "Enter a whole number within the PostgreSQL integer range.";
+  }
+  const details = parseDetails(form.details);
+  if (new Set(details.map(d => d.toLowerCase())).size !== details.length) {
+    errors.details = "Remove duplicate construction details.";
   }
   const sizes = parseSizes(form.sizes);
   if (!sizes.length || new Set(sizes.map(s => s.toLowerCase())).size !== sizes.length) {
