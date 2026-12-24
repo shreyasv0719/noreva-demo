@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ProductImage } from "./ProductImage";
 import { resolveCartDisplay } from "@/lib/product-display";
@@ -9,38 +9,40 @@ import { useStore } from "@/context/StoreContext";
 import { formatPrice, type Product } from "@/lib/products";
 import { availabilityMessages, evaluateCartAvailability, getBagTotals } from "@/lib/storefront-state";
 import { CatalogAvailabilityNotice } from "./CatalogAvailabilityNotice";
-import { CheckoutAddressPreview } from "./CheckoutAddressPreview";
+import { emptyCheckoutFields, validateCheckout, type CheckoutFields, type CheckoutErrors } from "@/lib/checkout-preview-validation";
 
-const contactFields = [
-  { label: "Full name", placeholder: "Your full name", message: "Please enter your full name." },
-  { label: "Email address", placeholder: "Your email address", message: "Please enter a valid email address." },
-  { label: "Phone number", placeholder: "Your phone number", message: "Please enter a phone number." },
+type Field = { key: keyof CheckoutFields; label: string; placeholder: string; type?: string };
+const contactFields: Field[] = [
+  { key: "name", label: "Full name", placeholder: "Your full name" },
+  { key: "email", label: "Email address", placeholder: "Your email address", type: "email" },
+  { key: "phone", label: "Phone number", placeholder: "Your phone number", type: "tel" },
 ];
-const addressFields = [
-  { label: "Address line 1", placeholder: "Street address", message: "Please enter your street address." },
-  { label: "Address line 2 (optional)", placeholder: "Apartment, suite or unit", message: "" },
-  { label: "City", placeholder: "City", message: "Please enter your city." },
-  { label: "State", placeholder: "State", message: "Please enter your state." },
-  { label: "Postal code", placeholder: "Postal code", message: "Please enter your postal code." },
-  { label: "Country", placeholder: "Country", message: "Please enter your country." },
+const addressFields: Field[] = [
+  { key: "address", label: "Address line 1", placeholder: "Street address" },
+  { key: "address2", label: "Address line 2 (optional)", placeholder: "Apartment, suite or unit" },
+  { key: "city", label: "City", placeholder: "City" },
+  { key: "state", label: "State", placeholder: "State" },
+  { key: "postal", label: "Postal code", placeholder: "Postal code" },
+  { key: "country", label: "Country", placeholder: "Country" },
 ];
 const panel = "border border-beige bg-ivory-light p-5 sm:p-8";
 const primary = "inline-flex items-center justify-center gap-2 bg-charcoal px-5 py-4 text-[11px] font-semibold uppercase tracking-[0.17em] text-ivory transition-opacity hover:opacity-85 disabled:opacity-50";
 const secondary = "inline-flex items-center justify-center gap-2 border border-charcoal/30 px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.15em] hover:border-charcoal";
 
-function PreviewFields({ fields, prefix, showErrors }: {
-  fields: typeof contactFields; prefix: string; showErrors: boolean;
+function PreviewFields({ fields, values, errors, onChange }: {
+  fields: Field[]; values: CheckoutFields; errors: CheckoutErrors; onChange: (key: keyof CheckoutFields, value: string) => void;
 }) {
   return <div className="mt-5 grid gap-4 sm:grid-cols-2">
     {fields.map((field, index) => {
-      const id = prefix + "-" + index;
-      const error = showErrors && Boolean(field.message);
+      const id = "checkout-" + field.key;
+      const error = errors[field.key];
       return <div key={id} className={index === 0 ? "sm:col-span-2" : ""}>
         <label htmlFor={id} className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-charcoal">{field.label}</label>
-        <input id={id} type="text" disabled placeholder={field.placeholder} aria-invalid={error || undefined}
+        <input id={id} type={field.type ?? "text"} value={values[field.key]} onChange={event => onChange(field.key, event.target.value)}
+          required={field.key !== "address2"} placeholder={field.placeholder} aria-invalid={Boolean(error)}
           aria-describedby={error ? id + "-error" : undefined}
-          className={`mt-2 w-full border bg-ivory px-4 py-3 text-sm text-muted opacity-100 placeholder:text-muted/70 ${error ? "border-terracotta" : "border-beige"}`} />
-        {error && <p id={id + "-error"} className="mt-1.5 text-xs text-terracotta">{field.message}</p>}
+          className={`mt-2 w-full border bg-ivory px-4 py-3 text-sm text-charcoal placeholder:text-muted/70 focus:outline-charcoal ${error ? "border-terracotta" : "border-beige"}`} />
+        {error && <p id={id + "-error"} className="mt-1.5 text-xs text-terracotta">{error}</p>}
       </div>;
     })}
   </div>;
@@ -48,7 +50,25 @@ function PreviewFields({ fields, prefix, showErrors }: {
 
 export function CheckoutPreview({ products, source }: { products: Product[]; source: "supabase" | "local-fallback" }) {
   const { cart, isHydrated } = useStore();
-  const [showErrors, setShowErrors] = useState(false);
+  const [values, setValues] = useState<CheckoutFields>(emptyCheckoutFields);
+  const [errors, setErrors] = useState<CheckoutErrors>({});
+  function updateField(key: keyof CheckoutFields, value: string) {
+    setValues(previous => ({ ...previous, [key]: value }));
+    setErrors(previous => ({ ...previous, [key]: undefined }));
+  }
+  function submitPreview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canPreview) return;
+    const nextErrors = validateCheckout(values);
+    setErrors(nextErrors);
+    const first = Object.keys(nextErrors)[0];
+    if (first) {
+      document.getElementById("checkout-" + first)?.focus();
+      return;
+    }
+    setValues({ ...emptyCheckoutFields });
+    setConfirmation(true);
+  }
   const [confirmation, setConfirmation] = useState(false);
   const confirmationHeading = useRef<HTMLHeadingElement>(null);
   const availability = evaluateCartAvailability(cart, products, source);
@@ -85,22 +105,21 @@ export function CheckoutPreview({ products, source }: { products: Product[]; sou
       <p className="mt-3 max-w-xl text-sm text-muted">Review your selected pieces and explore the checkout layout.</p>
     </header>
     <p className="mt-6 border border-beige bg-stone/40 px-4 py-3 text-sm text-muted">
-      Preview only. Personal fields are disabled. No customer information, orders or payments are collected.
+      Preview only. Details stay on this screen and are cleared after preview. No order or payment is created.
     </p>
     <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)] lg:gap-12">
-      <div className="space-y-6">
+      <form id="checkout-preview-form" noValidate autoComplete="off" onSubmit={submitPreview} className="space-y-6">
         <section className={panel}>
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">01 / Contact</p>
           <h2 className="mt-2 font-display text-2xl font-bold uppercase">Contact information</h2>
-          <p className="mt-2 text-xs text-muted">Illustrative fields · entry disabled</p>
-          <PreviewFields fields={contactFields} prefix="contact" showErrors={showErrors} />
+          <p className="mt-2 text-xs text-muted">Enter details to preview the confirmation screen.</p>
+          <PreviewFields fields={contactFields} values={values} errors={errors} onChange={updateField} />
         </section>
         <section className={panel}>
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">02 / Delivery</p>
           <h2 className="mt-2 font-display text-2xl font-bold uppercase">Shipping address</h2>
-          <p className="mt-2 text-xs text-muted">Illustrative fields · entry disabled</p>
-          <PreviewFields fields={addressFields} prefix="address" showErrors={showErrors} />
-          <CheckoutAddressPreview />
+          <p className="mt-2 text-xs text-muted">Enter details to preview the confirmation screen.</p>
+          <PreviewFields fields={addressFields} values={values} errors={errors} onChange={updateField} />
         </section>
         <section className={panel}>
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">03 / Delivery &amp; payment</p>
@@ -118,11 +137,7 @@ export function CheckoutPreview({ products, source }: { products: Product[]; sou
             </div>
           </div>
         </section>
-        <button type="button" onClick={() => setShowErrors(!showErrors)} aria-pressed={showErrors} className={secondary}>
-          {showErrors ? "Hide validation preview" : "Show validation preview"}
-        </button>
-        {showErrors && <p role="status" className="text-xs text-muted">Example messages for missing or invalid fields.</p>}
-      </div>
+      </form>
       <aside className={panel} aria-label="Order review">
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">Bag / Review</p>
         <h2 className="mt-2 font-display text-2xl font-bold uppercase tracking-tight">Order review</h2>
@@ -166,7 +181,7 @@ export function CheckoutPreview({ products, source }: { products: Product[]; sou
         {isHydrated && lines.length > 0 && !availability.canCheckout && (
           <p role="status" className="mt-4 text-xs text-muted">Checkout preview is unavailable until all items have verified availability. <Link href="/cart" className="underline">Review your bag</Link>.</p>
         )}
-        <button type="button" disabled={!canPreview} onClick={() => setConfirmation(true)} className={primary + " mt-6 w-full"}>
+        <button type="submit" form="checkout-preview-form" disabled={!canPreview} className={primary + " mt-6 w-full"}>
           Preview confirmation <ArrowRight aria-hidden="true" className="h-4 w-4" />
         </button>
         <p className="mt-3 text-xs text-muted">Demo screen only. This does not place an order.</p>
