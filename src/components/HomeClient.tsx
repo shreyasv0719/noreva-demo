@@ -5,9 +5,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowDown, ArrowRight, ArrowUpRight, Check } from "lucide-react";
-import { LOOKBOOK_ENTRIES, type CollectionInfo, type Product } from "@/lib/products";
+import { LOOKBOOK_ENTRIES, type CollectionInfo, type LookbookEntry, type Product } from "@/lib/products";
 import { ProductCard } from "./ProductCard";
 import { ProductImage } from "./ProductImage";
+import type { SanityHomepage } from "@/lib/sanity-homepage";
 import {
   EDITORIAL_EASE,
   MaskReveal,
@@ -16,7 +17,17 @@ import {
   StaggerItem,
 } from "./MotionPrimitives";
 
-export function HomeClient({ products, categories }: { products: Product[]; categories: CollectionInfo[] }) {
+export function HomeClient({
+  products,
+  categories,
+  homepage,
+  lookbook,
+}: {
+  products: Product[];
+  categories: CollectionInfo[];
+  homepage: SanityHomepage | null;
+  lookbook?: LookbookEntry[];
+}) {
   const prefersReduced = useReducedMotion();
   const heroRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
@@ -34,9 +45,39 @@ export function HomeClient({ products, categories }: { products: Product[]; cate
   >("idle");
   const [newsletterMessage, setNewsletterMessage] = useState("");
 
-  const featured = products.filter((p) => p.isFeatured ?? p.isNew).slice(0, 4);
+  const selectedFeatured = (() => {
+    const refs = homepage?.featuredProducts ?? [];
+    if (refs.length === 0) {
+      return products.filter((p) => p.isFeatured ?? p.isNew);
+    }
+    const seen = new Set<string>();
+    const matched: Product[] = [];
+    for (const ref of refs) {
+      if (!ref) continue;
+      const found = products.find(
+        (product) =>
+          (ref.supabaseProductId && product.id === ref.supabaseProductId) ||
+          (ref.slug && product.slug === ref.slug)
+      );
+      if (found && !seen.has(found.id)) {
+        seen.add(found.id);
+        matched.push(found);
+      }
+    }
+    return matched.length > 0
+      ? matched
+      : products.filter((p) => p.isFeatured ?? p.isNew);
+  })();
+  const featured =
+    selectedFeatured.length > 0
+      ? selectedFeatured.slice(0, 4)
+      : products.slice(0, 4);
   const showcase = products.slice(0, 8);
-  const lookbookPreview = LOOKBOOK_ENTRIES.slice(1, 5);
+  const activeLookbook = lookbook && lookbook.length > 0 ? lookbook : LOOKBOOK_ENTRIES;
+  const lookbookPreview =
+    activeLookbook.length >= 5
+      ? activeLookbook.slice(1, 5)
+      : activeLookbook.slice(0, 4);
 
   const handleNewsletter = (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,13 +115,25 @@ export function HomeClient({ products, categories }: { products: Product[]; cate
           className="absolute inset-0"
         >
           <Image
-            src="/images/hero-campaign.jpg"
+            src={homepage?.heroImage || "/images/hero-campaign.jpg"}
             alt="NOREVA monochrome editorial campaign featuring two models in oversized tailored coats"
             fill
+            unoptimized
             priority
             sizes="100vw"
-            className="object-cover object-center"
+            className="hidden object-cover object-center md:block"
           />
+          {homepage?.heroMobileImage && (
+            <Image
+              src={homepage.heroMobileImage}
+              alt="NOREVA mobile editorial campaign"
+              fill
+              unoptimized
+              priority
+              sizes="100vw"
+              className="object-cover object-center md:hidden"
+            />
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-charcoal/80 via-charcoal/25 to-charcoal/35" />
         </motion.div>
 
@@ -101,7 +154,7 @@ export function HomeClient({ products, categories }: { products: Product[]; cate
             transition={{ duration: 0.7, delay: 0.15, ease: EDITORIAL_EASE }}
             className="mb-3 font-serif text-lg italic tracking-wide text-ivory/85 sm:text-xl"
           >
-            NOREVA — Season 04 Campaign
+            {homepage?.heroEyebrow || "NOREVA — Season 04 Campaign"}
           </motion.p>
 
           <motion.h1
@@ -110,11 +163,7 @@ export function HomeClient({ products, categories }: { products: Product[]; cate
             transition={{ duration: 0.9, delay: 0.25, ease: EDITORIAL_EASE }}
             className="font-display text-[clamp(3.2rem,9.8vw,8.75rem)] font-bold uppercase leading-[0.88] tracking-[-0.04em] text-ivory"
           >
-            Beyond the
-            <br />
-            <span className="font-serif font-normal italic tracking-[-0.02em]">
-              Ordinary.
-            </span>
+            {homepage?.heroTitle || "Beyond the Ordinary."}
           </motion.h1>
 
           <motion.div
@@ -124,16 +173,16 @@ export function HomeClient({ products, categories }: { products: Product[]; cate
             className="mt-8 flex flex-col items-start justify-between gap-8 border-t border-ivory/25 pt-6 sm:flex-row sm:items-end"
           >
             <p className="max-w-md text-sm leading-relaxed text-ivory/80 sm:text-base">
-              Contemporary expression. Distinctive identity. A different perspective
-              on everyday fashion.
+              {homepage?.heroSubtitle ||
+                "Contemporary expression. Distinctive identity. A different perspective on everyday fashion."}
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
               <Link
-                href="/shop"
+                href={homepage?.heroButtonLink || "/shop"}
                 className="inline-flex items-center gap-2 bg-ivory px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-charcoal transition-all hover:bg-stone"
               >
-                Explore Collection
+                {homepage?.heroButtonText || "Explore Collection"}
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
               <Link
@@ -179,14 +228,13 @@ export function HomeClient({ products, categories }: { products: Product[]; cate
               01 / Featured Collection
             </p>
             <h2 className="mt-2 font-display text-3xl font-bold uppercase leading-[0.98] tracking-[-0.03em] sm:text-5xl">
-              Featured
-              <br />
-              <span className="font-serif font-normal italic">pieces.</span>
+              {homepage?.featuredHeading || "Featured pieces."}
             </h2>
           </div>
           <div className="flex flex-col items-start gap-3 sm:items-end">
             <p className="max-w-xs text-sm text-muted sm:text-right">
-              Explore featured NOREVA pieces and architectural silhouettes.
+              {homepage?.featuredSubtitle ||
+                "Explore featured NOREVA pieces and architectural silhouettes."}
             </p>
             <Link
               href="/shop"
@@ -267,8 +315,8 @@ export function HomeClient({ products, categories }: { products: Product[]; cate
           <div className="relative aspect-[4/5] w-full overflow-hidden lg:col-span-7 lg:aspect-auto lg:min-h-[680px]">
             <MaskReveal className="relative h-full w-full">
               <Image
-                src="/images/cat-outerwear.jpg"
-                alt="NOREVA editorial campaign — obsidian wool overcoat in architectural daylight"
+                src={homepage?.featuredCollectionImage || "/images/cat-outerwear.jpg"}
+                alt={homepage?.featuredCollectionHeading || "NOREVA editorial campaign"}
                 fill
                 sizes="(max-width: 1024px) 100vw, 60vw"
                 className="object-cover object-top"
@@ -282,9 +330,9 @@ export function HomeClient({ products, categories }: { products: Product[]; cate
                 Editorial Campaign — AW26
               </span>
               <h2 className="mt-8 font-display text-4xl font-bold uppercase leading-[0.95] tracking-[-0.03em] sm:text-5xl xl:text-6xl">
-                Style isn&apos;t a set of rules.{" "}
+                {homepage?.featuredCollectionHeading || "Style isn't a set of rules."}{" "}
                 <span className="font-serif font-normal italic text-beige">
-                  Break them.
+                  {homepage?.featuredCollectionHeading ? "" : "Break them."}
                 </span>
               </h2>
               <p className="mt-6 max-w-md text-sm leading-relaxed text-ivory/75 sm:text-base">
@@ -349,19 +397,14 @@ export function HomeClient({ products, categories }: { products: Product[]; cate
           <div className="order-2 lg:order-1 lg:col-span-6">
             <RevealText>
               <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted">
-                04 / Our Philosophy
+                {homepage?.storyEyebrow || "04 / Our Philosophy"}
               </p>
               <h2 className="mt-3 font-display text-4xl font-bold uppercase leading-[0.95] tracking-[-0.03em] sm:text-5xl lg:text-6xl">
-                More than what
-                <br />
-                you <span className="font-serif font-normal italic">wear.</span>
+                {homepage?.storyHeading || "More than what you wear."}
               </h2>
               <p className="mt-7 max-w-lg text-base leading-relaxed text-charcoal/85">
-                NOREVA was born from a quiet frustration with disposable trends.
-                We design contemporary clothing as wearable architecture — heavy
-                cotton jerseys that hold their form, wool overcoats cut with calm
-                authority, and neutral palettes interrupted only when color earns
-                its place.
+                {homepage?.storyDescription ||
+                  "NOREVA was born from a quiet frustration with disposable trends. We design contemporary clothing as wearable architecture — distinctive silhouettes built for personal expression."}
               </p>
               <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted">
                 Every garment begins with proportion and texture. No oversized logos,
@@ -400,9 +443,10 @@ export function HomeClient({ products, categories }: { products: Product[]; cate
           <div className="order-1 lg:order-2 lg:col-span-6">
             <MaskReveal className="relative aspect-[3/4] w-full overflow-hidden bg-stone sm:mx-auto sm:max-w-lg lg:max-w-none">
               <Image
-                src="/images/brand-story.jpg"
+                src={homepage?.storyImage || "/images/brand-story.jpg"}
                 alt="NOREVA sunlit atelier studio portrait in heavyweight ivory fleece"
                 fill
+                unoptimized
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 className="object-cover object-top"
               />
@@ -538,4 +582,3 @@ export function HomeClient({ products, categories }: { products: Product[]; cate
     </div>
   );
 }
-

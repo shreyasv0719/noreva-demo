@@ -22,8 +22,11 @@ export async function generateMetadata({
     return { title: "Collection Not Found" };
   }
   return storefrontMetadata({
-    title: `${info.title} Collection`,
-    description: info.description || `Explore the ${info.title} collection from NOREVA.`,
+    title: info.seoTitle || `${info.title} Collection`,
+    description:
+      info.seoDescription ||
+      info.description ||
+      `Explore the ${info.title} collection from NOREVA.`,
     path: `/collections/${info.slug}`,
     image: info.image,
   });

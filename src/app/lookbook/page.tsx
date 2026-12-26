@@ -3,8 +3,10 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { fetchCatalogProducts } from "@/lib/catalog";
-import { LOOKBOOK_ENTRIES } from "@/lib/products";
+import { fetchCatalogLookbook, fetchCatalogProducts } from "@/lib/catalog";
+import { fetchSanityLookbook } from "@/lib/sanity-lookbook";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = storefrontMetadata({
   title: "Lookbook — Season 04",
@@ -13,7 +15,10 @@ export const metadata: Metadata = storefrontMetadata({
 });
 
 export default async function LookbookPage() {
-  const { products } = await fetchCatalogProducts();
+  const [{ products }, entries] = await Promise.all([
+    fetchCatalogProducts(),
+    fetchCatalogLookbook(),
+  ]);
   return (
     <div className="mx-auto max-w-[1440px] px-5 pb-24 pt-32 sm:px-8 lg:px-12 lg:pt-40">
       {/* Header */}
@@ -35,7 +40,7 @@ export default async function LookbookPage() {
 
       {/* Editorial Asymmetric Grid */}
       <div className="mt-12 grid grid-cols-1 gap-x-6 gap-y-16 md:grid-cols-12">
-        {LOOKBOOK_ENTRIES.map((entry, idx) => {
+        {entries.map((entry, idx) => {
           const colClass =
             entry.aspect === "landscape"
               ? "md:col-span-12"
@@ -60,7 +65,7 @@ export default async function LookbookPage() {
               >
                 <Image
                   src={entry.image}
-                  alt={`${entry.title} — ${entry.lookNumber}`}
+                  alt={entry.imageAlt || `${entry.title} — ${entry.lookNumber}`}
                   fill
                   priority={idx < 2}
                   sizes={

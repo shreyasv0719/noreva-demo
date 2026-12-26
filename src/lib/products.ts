@@ -31,6 +31,8 @@ export interface Product {
   isSale?: boolean;
   popularity: number;
   releaseDate: string;
+  seoTitle?: string;
+  seoDescription?: string;
 }
 
 export interface CollectionInfo {
@@ -39,7 +41,11 @@ export interface CollectionInfo {
   eyebrow: string;
   description: string;
   image: string;
+  imageAlt?: string;
   accent?: string;
+  displayOrder?: number;
+  seoTitle?: string;
+  seoDescription?: string;
 }
 
 export interface LookbookEntry {
@@ -48,6 +54,7 @@ export interface LookbookEntry {
   caption: string;
   lookNumber: string;
   image: string;
+  imageAlt?: string;
   featuredSlugs: string[];
   aspect: "portrait" | "landscape" | "tall" | "square";
   collection: CategorySlug;

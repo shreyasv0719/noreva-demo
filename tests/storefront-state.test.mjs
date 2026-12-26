@@ -80,7 +80,10 @@ test("catalogue maps explicit merchandising flags and stock, and falls back on f
   };
   const catalogue = loadTypeScript("src/lib/catalog.ts", {
     "server-only": {},
-    "./products": { PRODUCTS: products, CATEGORIES: [] },
+    "./sanity-catalog": { fetchSanityProducts: async () => [] },
+    "./sanity-categories": { fetchSanityCategories: async () => [] },
+    "./sanity-lookbook": { fetchSanityLookbook: async () => [] },
+    "./products": { PRODUCTS: products, CATEGORIES: [], LOOKBOOK_ENTRIES: [] },
     "./product-display": loadTypeScript("src/lib/product-display.ts"),
     "./supabase/server": { createServerSupabase: async () => db },
     "./supabase/env": { isSupabaseConfigured: () => true },

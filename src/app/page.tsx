@@ -1,15 +1,40 @@
-import { storefrontMetadata } from "@/lib/storefront-metadata";
 import type { Metadata } from "next";
-import { fetchCatalogProducts, fetchCatalogCategories } from "@/lib/catalog";
+import {
+  fetchCatalogProducts,
+  fetchCatalogCategories,
+  fetchCatalogLookbook,
+} from "@/lib/catalog";
+import { fetchSanityHomepage } from "@/lib/sanity-homepage";
 import { HomeClient } from "@/components/HomeClient";
+import { storefrontMetadata } from "@/lib/storefront-metadata";
 
-export const metadata: Metadata = storefrontMetadata({
-  title: "NOREVA — Beyond the Ordinary",
-  description: "Discover NOREVA contemporary fashion, architectural streetwear and refined essentials.",
-  path: "/",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const homepage = await fetchSanityHomepage();
+
+  return storefrontMetadata({
+    title: homepage?.seoTitle || "NOREVA — Beyond the Ordinary",
+    description:
+      homepage?.seoDescription ||
+      "Discover NOREVA contemporary fashion, architectural streetwear and refined essentials.",
+    path: "/",
+    image: homepage?.heroImage || "/images/hero-campaign.jpg",
+  });
+}
 
 export default async function HomePage() {
-  const [{ products }, categories] = await Promise.all([fetchCatalogProducts(), fetchCatalogCategories()]);
-  return <HomeClient products={products} categories={categories} />;
+  const [{ products }, categories, homepage, lookbook] = await Promise.all([
+    fetchCatalogProducts(),
+    fetchCatalogCategories(),
+    fetchSanityHomepage(),
+    fetchCatalogLookbook(),
+  ]);
+
+  return (
+    <HomeClient
+      products={products}
+      categories={categories}
+      homepage={homepage}
+      lookbook={lookbook}
+    />
+  );
 }

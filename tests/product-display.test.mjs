@@ -49,7 +49,10 @@ test("deleted products retain saved display information and no current price", (
 test("catalogue failure marks display unverified", async () => {
   const catalogue = load("src/lib/catalog.ts", {
     "server-only": {},
-    "./products": { PRODUCTS: [], CATEGORIES: [] },
+    "./sanity-catalog": { fetchSanityProducts: async () => [] },
+    "./sanity-categories": { fetchSanityCategories: async () => [] },
+    "./sanity-lookbook": { fetchSanityLookbook: async () => [] },
+    "./products": { PRODUCTS: [], CATEGORIES: [], LOOKBOOK_ENTRIES: [] },
     "./product-display": display,
     "./supabase/env": { isSupabaseConfigured: () => true },
     "./supabase/server": { createServerSupabase: async () => { throw new Error("offline"); } },

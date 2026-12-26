@@ -19,8 +19,10 @@ export async function generateMetadata({
   }
 
   return storefrontMetadata({
-    title: product.name,
-    description: [product.subtitle, product.description].filter(Boolean).join(" — "),
+    title: product.seoTitle || product.name,
+    description:
+      product.seoDescription ||
+      [product.subtitle, product.description].filter(Boolean).join(" — "),
     path: `/product/${product.slug}`,
     image: product.images[0],
   });
